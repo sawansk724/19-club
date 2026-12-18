@@ -1,0 +1,316 @@
+{
+  "users": [
+    {
+      "id": "usr_9a181c4f1877",
+      "uid": "7661587",
+      "username": "MEMBERPM83GS99",
+      "phone": "9927620120",
+      "email": "",
+      "passwordHash": "adfb6b347f5e5ab34136d9b08eed9bc3:2bd51f79cd562fafd79ea7a1746e58e95ce475fd0dd5dea680aa6a8ddcbb05a8766091902203e24ed8853d88f508d48e17cca0e5f111a56a30ed8750dd8ae5e8",
+      "inviteCode": "3556517548565",
+      "myInviteCode": "19C7661587",
+      "vipLevel": 10,
+      "vipExp": 14586,
+      "vipClaimedLevelUp": false,
+      "vipClaimedMonthly": false,
+      "arWalletActivated": false,
+      "avatarId": 1,
+      "balance": 100400,
+      "bankAccount": "427350****022",
+      "upiId": "club19pay@ybl",
+      "usdtAddress": "T9ClubTRC20Wallet8891",
+      "claimedGiftCodes": [],
+      "lastWheelSpinAt": null,
+      "lastLogin": "2026-12-17T18:52:18.575Z",
+      "createdAt": "2026-12-17T14:37:00.298Z"
+    },
+    {
+      "id": "usr_213a32aecbd5",
+      "uid": "7652213",
+      "username": "MEMBERAJZ73VPQ",
+      "phone": "8816871091",
+      "email": "",
+      "passwordHash": "4bc7135133d150150c03dbddf770c05c:b5f93b7522c29fa4b8b00a985b583a985b88727e2abaf391222aac6060cf13a57f1e3a32fbb50d99b7268c6a38063f12d660c85410b20e099290c74e789795ca",
+      "inviteCode": "3556517548565",
+      "myInviteCode": "19C7652213",
+      "vipLevel": 1,
+      "vipExp": 14586,
+      "vipClaimedLevelUp": false,
+      "vipClaimedMonthly": false,
+      "arWalletActivated": false,
+      "avatarId": 1,
+      "balance": 80,
+      "bankAccount": "427350****022",
+      "upiId": "club19pay@ybl",
+      "usdtAddress": "T9ClubTRC20Wallet8891",
+      "claimedGiftCodes": [],
+      "lastWheelSpinAt": null,
+      "lastLogin": "2026-12-17T18:26:18.883Z",
+      "createdAt": "2026-12-17T18:26:18.883Z"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "tx_2c212dbb30",
+      "userId": "usr_9a181c4f1877",
+      "type": "bonus",
+      "channel": "19° CLUB Welcome Gift",
+      "amount": 100,
+      "status": "Completed",
+      "utr": "WELCOME19",
+      "createdAt": "2026-12-17T14:37:00.298Z"
+    },
+    {
+      "id": "tx_875877da78",
+      "userId": "usr_213a32aecbd5",
+      "type": "bonus",
+      "channel": "19° CLUB Welcome Gift",
+      "amount": 100,
+      "status": "Completed",
+      "utr": "WELCOME19",
+      "createdAt": "2026-12-17T18:26:18.883Z"
+    },
+    {
+      "id": "tx_1817c5faa9",
+      "userId": "usr_9a181c4f1877",
+      "type": "deposit",
+      "channel": "UPI-QR",
+      "amount": 300,
+      "status": "Success",
+      "utr": "club19pay@ybl",
+      "createdAt": "2026-12-17T18:53:53.131Z"
+    },
+    {
+      "id": "tx_46d922e5d8",
+      "userId": "usr_9a181c4f1877",
+      "type": "deposit",
+      "channel": "UPI-QR",
+      "amount": 10000,
+      "status": "Success",
+      "utr": "UTR988678004919",
+      "createdAt": "2026-12-17T18:54:00.196Z"
+    },
+    {
+      "id": "tx_f670396a39",
+      "userId": "usr_9a181c4f1877",
+      "type": "deposit",
+      "channel": "UPI-QR",
+      "amount": 10000,
+      "status": "Success",
+      "utr": "UTR571296656549",
+      "createdAt": "2026-12-17T18:54:04.485Z"
+    },
+    {
+      "id": "tx_36d86ded81",
+      "userId": "usr_9a181c4f1877",
+      "type": "deposit",
+      "channel": "UPI-QR",
+      "amount": 10000,
+      "status": "Success",
+      "utr": "UTR739925804137",
+      "createdAt": "2026-12-17T18:54:05.726Z"
+    },
+    {
+      "id": "tx_0c333c7ea8",
+      "userId": "usr_9a181c4f1877",
+      "type": "deposit",
+      "channel": "UPI-QR",
+      "amount": 10000,
+      "status": "Success",
+      "utr": "UTR637881254431",
+      "createdAt": "2026-12-17T18:54:06.842Z"
+    },
+    {
+      "id": "tx_5f28c04296",
+      "userId": "usr_9a181c4f1877",
+      "type": "deposit",
+      "channel": "UPI-QR",
+      "amount": 10000,
+      "status": "Success",
+      "utr": "UTR849752305146",
+      "createdAt": "2026-12-17T18:54:07.767Z"
+    },
+    {
+      "id": "tx_19244dff71",
+      "userId": "usr_9a181c4f1877",
+      "type": "deposit",
+      "channel": "UPI-QR",
+      "amount": 10000,
+      "status": "Success",
+      "utr": "UTR175534690859",
+      "createdAt": "2026-12-17T18:54:08.992Z"
+    },
+    {
+      "id": "tx_63314d21f6",
+      "userId": "usr_9a181c4f1877",
+      "type": "deposit",
+      "channel": "UPI-QR",
+      "amount": 10000,
+      "status": "Success",
+      "utr": "UTR923617356935",
+      "createdAt": "2026-12-17T18:54:09.808Z"
+    },
+    {
+      "id": "tx_b82aacd5a8",
+      "userId": "usr_9a181c4f1877",
+      "type": "deposit",
+      "channel": "UPI-QR",
+      "amount": 10000,
+      "status": "Success",
+      "utr": "UTR104528641045",
+      "createdAt": "2026-12-17T18:54:10.436Z"
+    },
+    {
+      "id": "tx_fbb2b80824",
+      "userId": "usr_9a181c4f1877",
+      "type": "deposit",
+      "channel": "UPI-QR",
+      "amount": 10000,
+      "status": "Success",
+      "utr": "UTR846173301002",
+      "createdAt": "2026-12-17T18:54:11.038Z"
+    },
+    {
+      "id": "tx_a3d988ab3c",
+      "userId": "usr_9a181c4f1877",
+      "type": "deposit",
+      "channel": "UPI-QR",
+      "amount": 10000,
+      "status": "Success",
+      "utr": "UTR333245817602",
+      "createdAt": "2026-12-17T18:54:11.752Z"
+    }
+  ],
+  "bets": [
+    {
+      "id": "bet_d279bff634",
+      "userId": "usr_213a32aecbd5",
+      "username": "MEMBERAJZ73VPQ",
+      "game": "mines",
+      "mode": "25x",
+      "deck": 1,
+      "minesCount": 3,
+      "roundId": "R-049866",
+      "betAmount": 10,
+      "multiplier": 0,
+      "winAmount": 0,
+      "status": "lost",
+      "createdAt": "2026-12-17T18:27:29.866Z",
+      "settledAt": "2026-12-17T18:27:33.459Z"
+    },
+    {
+      "id": "bet_b47ca8ac85",
+      "userId": "usr_213a32aecbd5",
+      "username": "MEMBERAJZ73VPQ",
+      "game": "mines",
+      "mode": "25x",
+      "deck": 1,
+      "minesCount": 3,
+      "roundId": "R-057367",
+      "betAmount": 10,
+      "multiplier": 0,
+      "winAmount": 0,
+      "status": "lost",
+      "createdAt": "2026-12-17T18:27:37.367Z",
+      "settledAt": "2026-12-17T18:27:54.018Z"
+    }
+  ],
+  "rounds": [
+    {
+      "id": "R-543817-89",
+      "game": "aviator",
+      "mode": "classic",
+      "crashPoint": 3.31,
+      "createdAt": "2026-12-17T18:52:23.818Z"
+    },
+    {
+      "id": "R-038371-34",
+      "game": "aviator",
+      "mode": "turbo",
+      "crashPoint": 7.39,
+      "createdAt": "2026-12-17T18:27:18.374Z"
+    },
+    {
+      "id": "R-026605-51",
+      "game": "aviator",
+      "mode": "classic",
+      "crashPoint": 24.01,
+      "createdAt": "2026-12-17T18:27:06.606Z"
+    },
+    {
+      "id": "R-006024-53",
+      "game": "aviator",
+      "mode": "classic",
+      "crashPoint": 2.4,
+      "createdAt": "2026-12-17T18:26:46.027Z"
+    },
+    {
+      "id": "R-995935-56",
+      "game": "aviator",
+      "mode": "classic",
+      "crashPoint": 1.25,
+      "createdAt": "2026-12-17T18:26:35.937Z"
+    },
+    {
+      "id": "R-987095-67",
+      "game": "aviator",
+      "mode": "classic",
+      "crashPoint": 1.16,
+      "createdAt": "2026-12-17T18:26:27.097Z"
+    },
+    {
+      "id": "R-241525-70",
+      "game": "aviator",
+      "mode": "turbo",
+      "crashPoint": 3.33,
+      "createdAt": "2026-12-17T14:37:21.527Z"
+    },
+    {
+      "id": "R-225356-64",
+      "game": "aviator",
+      "mode": "classic",
+      "crashPoint": 7.61,
+      "createdAt": "2026-12-17T14:37:05.357Z"
+    },
+    {
+      "id": "R-1001",
+      "game": "aviator",
+      "mode": "classic",
+      "crashPoint": 2.34,
+      "createdAt": "2026-12-17T03:40:00.000Z"
+    },
+    {
+      "id": "R-1002",
+      "game": "aviator",
+      "mode": "classic",
+      "crashPoint": 11.4,
+      "createdAt": "2026-12-17T03:42:00.000Z"
+    },
+    {
+      "id": "R-1003",
+      "game": "aviator",
+      "mode": "classic",
+      "crashPoint": 1.26,
+      "createdAt": "2026-12-17T03:45:00.000Z"
+    },
+    {
+      "id": "R-1004",
+      "game": "aviator",
+      "mode": "classic",
+      "crashPoint": 4.91,
+      "createdAt": "2026-12-17T03:48:00.000Z"
+    },
+    {
+      "id": "R-1005",
+      "game": "aviator",
+      "mode": "classic",
+      "crashPoint": 1.64,
+      "createdAt": "2026-12-17T03:50:00.000Z"
+    }
+  ],
+  "giftCodes": {
+    "19CLUB500": 50,
+    "WELCOME19": 28,
+    "AVIATOR19": 100
+  }
+}

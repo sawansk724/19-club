@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>19° CLUB — Aviator Signal Radar</title>
+  <style>
+    :root {
+      --bg: #050507;
+      --gold: #e6c378;
+      --crimson: #ff3b5c;
+      --emerald: #22c55e;
+      --text: #f8fafc;
+      --muted: #9ca3af;
+      --line: rgba(230, 195, 120, 0.16);
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(230, 195, 120, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 90%, rgba(255, 59, 92, 0.08), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+    .bot {
+      width: 100%;
+      max-width: 390px;
+      background: linear-gradient(170deg, #131218 0%, #09090d 65%, #060609 100%);
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      padding: 20px 18px 22px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(230, 195, 120, 0.16);
+      position: relative;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 18px;
+      position: relative;
+      z-index: 20;
+    }
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(230, 195, 120, 0.1);
+      border: 1px solid rgba(230, 195, 120, 0.35);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+    }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .round-id {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .menu-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--gold);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .menu-popover {
+      position: absolute;
+      top: 44px;
+      right: 0;
+      width: 204px;
+      background: #121219;
+      border: 1px solid rgba(230, 195, 120, 0.32);
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .menu-item {
+      width: 100%;
+      text-align: left;
+      border: 0;
+      border-radius: 11px;
+      padding: 10px 12px;
+      background: transparent;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .menu-item:hover { background: rgba(230, 195, 120, 0.12); color: var(--gold); }
+    .ring-wrap {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      margin: 10px auto 14px;
+      display: grid;
+      place-items: center;
+    }
+    .ring-glow {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      padding: 4px;
+      background: conic-gradient(
+        from 0deg,
+        var(--gold) 0deg,
+        rgba(230, 195, 120, 0.12) 130deg,
+        var(--crimson) 240deg,
+        rgba(230, 195, 120, 0.12) 360deg
+      );
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      animation: spinRing 2.2s linear infinite;
+    }
+    .ring-wrap.locked .ring-glow {
+      animation: none;
+      background: conic-gradient(from 0deg, var(--gold) 0deg, #fff0c2 180deg, var(--gold) 360deg);
+      filter: drop-shadow(0 0 18px rgba(230, 195, 120, 0.65));
+    }
+    @keyframes spinRing { to { transform: rotate(360deg); } }
+    .ring-core {
+      width: 196px;
+      height: 196px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 25%, #201a16 0%, #09090d 74%);
+      border: 1px solid rgba(230, 195, 120, 0.14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8);
+    }
+    .ring-core.flash { animation: popFlash 0.35s ease; }
+    @keyframes popFlash {
+      0% { transform: scale(0.94); }
+      50% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+    .tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.7px;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+    .value {
+      font-size: 46px;
+      font-weight: 900;
+      letter-spacing: -1.5px;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+      text-shadow: 0 0 24px rgba(230, 195, 120, 0.35);
+    }
+    .sub-status {
+      margin: 4px auto 14px;
+      padding: 8px 15px;
+      border-radius: 999px;
+      width: fit-content;
+      max-width: 100%;
+      background: rgba(230, 195, 120, 0.08);
+      border: 1px solid rgba(230, 195, 120, 0.24);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+    .sub-status.locked {
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.35);
+      background: rgba(34, 197, 94, 0.1);
+    }
+    .queue-drawer {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 12px;
+      margin-top: 4px;
+    }
+    .queue-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+    .queue-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .q-item {
+      background: #0d0e14;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      padding: 8px 4px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .q-item.first { border-color: rgba(230, 195, 120, 0.65); background: rgba(230, 195, 120, 0.14); }
+    .q-item small { display: block; font-size: 9px; color: var(--muted); }
+    .q-item strong { display: block; margin-top: 2px; font-size: 12px; font-weight: 800; color: #fff; }
+    .hidden { display: none; }
+    .foot { margin-top: 14px; text-align: center; font-size: 10px; color: #6b7280; }
+  </style>
+</head>
+<body>
+  <div class="bot">
+    <div class="header">
+      <div class="brand-pill"><span class="live-dot"></span>19° CLUB VIP</div>
+      <div class="header-right">
+        <div class="round-id" id="roundId">#1024</div>
+        <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu">⋮</button>
+      </div>
+      <div class="menu-popover hidden" id="menuPopover">
+        <button type="button" class="menu-item" id="toggleQueueItem">Show Next 5</button>
+        <button type="button" class="menu-item" id="regenItem">Refresh 5 Queue</button>
+        <button type="button" class="menu-item" id="pauseItem">Pause Loop</button>
+        <button type="button" class="menu-item" id="paceItem">Pace: Aviator (6s)</button>
+      </div>
+    </div>
+
+    <div class="ring-wrap" id="ringWrap">
+      <div class="ring-glow"></div>
+      <div class="ring-core" id="ringCore">
+        <div class="tag" id="ringTag">SCANNING</div>
+        <div class="value" id="ringValue">--</div>
+      </div>
+    </div>
+
+    <div class="sub-status" id="subStatus">Waiting for Aviator round...</div>
+
+    <div class="queue-drawer hidden" id="queueDrawer">
+      <div class="queue-top">
+        <span>NEXT 5 CRASHES</span>
+        <span id="loopState">SYNC / AUTO</span>
+      </div>
+      <div class="queue-grid" id="queueGrid"></div>
+    </div>
+
+    <div class="foot" id="sourceFoot">Mode: Waiting for Aviator tab</div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'club19_dev_round';
+      const PACES = [6, 9, 12];
+      let paceIdx = 0;
+
+      let paused = false;
+      let showQueue = false;
+      let fallbackTimer = PACES[paceIdx];
+      let fallbackPhase = 'SCANNING';
+      let fallbackSeed = 1024;
+      let fallbackQueue = [2.14, 1.42, 6.85, 1.88, 4.10];
+      let serverRound = null;
+      let lastLockedRound = '';
+      let rafId = null;
+
+      function normalizeCrash(val) {
+        const n = Number(val);
+        if (!Number.isFinite(n) || n < 1.0) return null;
+        return Number(n.toFixed(2));
+      }
+
+      function drawQueue(list) {
+        const el = document.getElementById('queueGrid');
+        if (!el) return;
+        const arr = Array.isArray(list) && list.length ? list.slice(0, 5) : fallbackQueue;
+        el.innerHTML = arr.map((v, i) => `
+          <div class="q-item ${i === 0 ? 'first' : ''}">
+            <small>${i === 0 ? 'NEXT' : '+' + (i + 1)}</small>
+            <strong>${Number(v).toFixed(2)}x</strong>
+          </div>
+        `).join('');
+      }
+
+      function parseRoundPayload(d) {
+        const crash = normalizeCrash(d?.crashAt);
+        if (crash === null) return null;
+        return {
+          roundId: String(d.roundId || 'LIVE'),
+          phase: String(d.phase || 'waiting'),
+          crashAt: crash,
+          waitEndsAt: Number(d.waitEndsAt || 0),
+          updatedAt: Number(d.updatedAt || 0),
+          next5: Array.isArray(d.next5) ? d.next5.map(normalizeCrash).filter(Boolean).slice(0, 5) : fallbackQueue
+        };
+      }
+
+      function readLocalGameState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          return parseRoundPayload(JSON.parse(raw));
+        } catch (_e) {
+          return null;
+        }
+      }
+
+      async function pollServerRound() {
+        try {
+          const res = await fetch('/api/dev/round', { cache: 'no-store' });
+          if (!res.ok) return;
+          const json = await res.json();
+          const parsed = parseRoundPayload(json?.devRound);
+          if (parsed) serverRound = parsed;
+        } catch (_e) {}
+      }
+
+      function applyVisual(isLocked, roundText, valueText, statusText) {
+        const roundEl = document.getElementById('roundId');
+        const wrapEl = document.getElementById('ringWrap');
+        const tagEl = document.getElementById('ringTag');
+        const valEl = document.getElementById('ringValue');
+        const subEl = document.getElementById('subStatus');
+
+        if (roundEl) roundEl.textContent = roundText;
+        if (wrapEl) wrapEl.classList.toggle('locked', isLocked);
+        if (tagEl) tagEl.textContent = isLocked ? 'CRASH AT' : 'SCANNING';
+        if (valEl) valEl.textContent = valueText;
+        if (subEl) {
+          subEl.className = isLocked ? 'sub-status locked' : 'sub-status';
+          subEl.textContent = statusText;
+        }
+      }
+
+      let prevNow = performance.now();
+      function tick(now) {
+        const dt = Math.min(0.05, Math.max(0, (now - prevNow) / 1000));
+        prevNow = now;
+
+        if (!paused) {
+          const localLive = readLocalGameState();
+          const remoteLive = serverRound && Date.now() - serverRound.updatedAt < 120000 ? serverRound : null;
+          const live =
+            localLive && remoteLive
+              ? (localLive.updatedAt >= remoteLive.updatedAt ? localLive : remoteLive)
+              : (localLive || remoteLive);
+
+          const footEl = document.getElementById('sourceFoot');
+
+          if (live && Date.now() - live.updatedAt < 120000) {
+            if (footEl) {
+              footEl.textContent = remoteLive && (!localLive || remoteLive.updatedAt > localLive.updatedAt)
+                ? 'Mode: Live sync via server (phone/PC)'
+                : 'Mode: Exact sync with aviator.js';
+            }
+            drawQueue(live.next5);
+
+            const leftMs = live.waitEndsAt - Date.now();
+            if (live.phase === 'waiting' && leftMs > 0) {
+              lastLockedRound = '';
+              applyVisual(
+                false,
+                live.roundId,
+                '--',
+                `Scanning Aviator round... ${(leftMs / 1000).toFixed(1)}s`
+              );
+            } else {
+              if (lastLockedRound !== live.roundId) {
+                lastLockedRound = live.roundId;
+                const coreEl = document.getElementById('ringCore');
+                if (coreEl) {
+                  coreEl.classList.remove('flash');
+                  void coreEl.offsetWidth;
+                  coreEl.classList.add('flash');
+                }
+              }
+              const statusMsg = live.phase === 'crashed'
+                ? `Flew Away at ${live.crashAt.toFixed(2)}x`
+                : `Exact Crash: ${live.crashAt.toFixed(2)}x (Live Round)`;
+              applyVisual(true, live.roundId, `${live.crashAt.toFixed(2)}x`, statusMsg);
+            }
+          } else {
+            if (footEl) footEl.textContent = 'Mode: Waiting for Aviator tab (fallback)';
+            fallbackTimer -= dt;
+            const left = Math.max(0.1, fallbackTimer).toFixed(1);
+            if (fallbackPhase === 'SCANNING') {
+              applyVisual(false, `#${fallbackSeed}`, '--', `Scanning Aviator round... ${left}s`);
+              if (fallbackTimer <= 0) {
+                fallbackPhase = 'LOCKED';
+                fallbackTimer = 5.0;
+              }
+            } else {
+              const target = fallbackQueue[0];
+              applyVisual(true, `#${fallbackSeed}`, `${target.toFixed(2)}x`, `Locked: ${target.toFixed(2)}x • Next in ${left}s`);
+              if (fallbackTimer <= 0) {
+                fallbackSeed += 1;
+                fallbackPhase = 'SCANNING';
+                fallbackTimer = PACES[paceIdx];
+                fallbackQueue.shift();
+                fallbackQueue.push(Number((1.2 + Math.random() * 6).toFixed(2)));
+              }
+            }
+            drawQueue(fallbackQueue);
+          }
+        }
+
+        rafId = requestAnimationFrame(tick);
+      }
+
+      const popover = document.getElementById('menuPopover');
+      document.getElementById('menuBtn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        popover?.classList.toggle('hidden');
+      });
+      document.addEventListener('click', () => popover?.classList.add('hidden'));
+
+      document.getElementById('toggleQueueItem')?.addEventListener('click', () => {
+        showQueue = !showQueue;
+        document.getElementById('queueDrawer')?.classList.toggle('hidden', !showQueue);
+        const btn = document.getElementById('toggleQueueItem');
+        if (btn) btn.textContent = showQueue ? 'Hide Next 5' : 'Show Next 5';
+        popover?.classList.add('hidden');
+      });
+
+      document.getElementById('regenItem')?.addEventListener('click', () => {
+        fallbackSeed += 5;
+        fallbackQueue = Array.from({ length: 5 }, () => Number((1.2 + Math.random() * 7).toFixed(2)));
+        drawQueue(fallbackQueue);
+        popover?.classList.add('hidden');
+      });
+
+      document.getElementById('pauseItem')?.addEventListener('click', () => {
+        paused = !paused;
+        const pauseBtn = document.getElementById('pauseItem');
+        const loopEl = document.getElementById('loopState');
+        if (pauseBtn) pauseBtn.textContent = paused ? 'Resume Loop' : 'Pause Loop';
+        if (loopEl) loopEl.textContent = paused ? 'PAUSED' : 'SYNC / AUTO';
+        popover?.classList.add('hidden');
+      });
+
+      document.getElementById('paceItem')?.addEventListener('click', () => {
+        paceIdx = (paceIdx + 1) % PACES.length;
+        const paceBtn = document.getElementById('paceItem');
+        if (paceBtn) paceBtn.textContent = `Pace: Aviator (${PACES[paceIdx]}s)`;
+        fallbackTimer = PACES[paceIdx];
+        popover?.classList.add('hidden');
+      });
+
+      const pollInterval = setInterval(pollServerRound, 800);
+      pollServerRound();
+
+      window.addEventListener('beforeunload', () => {
+        clearInterval(pollInterval);
+        if (rafId) cancelAnimationFrame(rafId);
+      });
+
+      drawQueue(fallbackQueue);
+      rafId = requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

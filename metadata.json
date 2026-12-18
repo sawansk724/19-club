@@ -1,0 +1,6 @@
+{
+  "name": "19° CLUB",
+  "description": "19° CLUB mobile gaming club Android app featuring Aviator, Aviator Turbo, Mines, wallet management, and user accounts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
