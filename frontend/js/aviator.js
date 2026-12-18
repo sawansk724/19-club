@@ -28,6 +28,15 @@
 
   const MONITOR_STORAGE_KEY = 'club19_dev_round';
   const MONITOR_SEQUENCE_KEY = 'club19_dev_round_seq';
+  const DEFAULT_API_BASE = 'https://one9-club.onrender.com';
+
+  function resolveApiBase() {
+    const override = window.CLUB19_API_BASE || localStorage.getItem('club19_api_base') || '';
+    if (override) return String(override).replace(/\/+$/, '');
+    const host = window.location?.hostname || '';
+    if (host === 'localhost' || host === '127.0.0.1') return '';
+    return DEFAULT_API_BASE;
+  }
 
   const AviatorGame = {
     active: false,
@@ -325,9 +334,12 @@
         localStorage.setItem(MONITOR_STORAGE_KEY, JSON.stringify(payload));
       } catch (_e) {}
       try {
-        fetch('/api/dev/round', {
+        const token = window.Club19?.getToken?.() || '';
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        fetch(`${resolveApiBase()}/api/dev/round`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify(payload)
         }).catch(() => {});
       } catch (_e) {}

@@ -50,7 +50,18 @@
     }
   ];
 
+  const DEFAULT_API_BASE = 'https://one9-club.onrender.com';
+
+  function resolveApiBase() {
+    const override = window.CLUB19_API_BASE || localStorage.getItem('club19_api_base') || '';
+    if (override) return String(override).replace(/\/+$/, '');
+    const host = window.location?.hostname || '';
+    if (host === 'localhost' || host === '127.0.0.1') return '';
+    return DEFAULT_API_BASE;
+  }
+
   const Club19 = {
+    apiBase: resolveApiBase(),
     state: {
       user: null,
       currentView: 'login',
@@ -100,6 +111,13 @@
       return url;
     },
 
+    buildUrl(url) {
+      const normalized = this.normalizeEndpoint(url);
+      if (/^https?:\/\//i.test(normalized)) return normalized;
+      const base = resolveApiBase();
+      return `${base}${normalized.startsWith('/') ? '' : '/'}${normalized}`;
+    },
+
     getToken() {
       return window.ClubAPI?.getToken?.() || localStorage.getItem('club_token') || '';
     },
@@ -111,7 +129,7 @@
     },
 
     async api(url, options = {}) {
-      const targetUrl = this.normalizeEndpoint(url);
+      const targetUrl = this.buildUrl(url);
       try {
         const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
         const token = this.getToken();
