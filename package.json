@@ -1,4 +1,12 @@
 {
+  "name": "19-club-app",
+  "version": "1.0.0",
+  "description": "19° CLUB mobile-first gaming web application with Aviator (Classic & Turbo) and Mines (25x Grid)",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node backend/server.js"
+  },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
     "bcryptjs": "^3.0.3",
