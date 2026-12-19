@@ -4,6 +4,7 @@ try {
 } catch (_) {}
 const express = require('express');
 const cors = require('cors');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
@@ -12,6 +13,7 @@ const { createClient } = require('@supabase/supabase-js');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'change_this_secret';
+const DEV_MONITOR_KEY = String(process.env.DEV_MONITOR_KEY || '').trim();
 
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
   console.error('[Server] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in backend/.env');
@@ -28,6 +30,7 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, '../frontend')));
 
 let club19DevRound = null;
+const roundSeedStore = new Map();
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -54,6 +57,53 @@ function formatUserPayload(user) {
     uid,
     username: user.username || `MEMBER_${String(user.phone || '').slice(-4) || uid}`
   };
+}
+
+function normalizeCrashValue(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 1.0) return null;
+  return Number(n.toFixed(2));
+}
+
+function generateCrashPoint(mode = 'classic') {
+  const r = crypto.randomInt(0, 10000) / 10000;
+  const houseEdge = mode === 'turbo' ? 0.96 : 0.97;
+  const raw = Math.max(1.0, houseEdge / Math.max(0.01, 1 - r));
+  const cap = mode === 'turbo' ? 50 : 100;
+  return Number(Math.min(raw, cap).toFixed(2));
+}
+
+function ensureDevRound(mode = 'classic') {
+  const now = Date.now();
+  if (!club19DevRound || !Array.isArray(club19DevRound.next5) || club19DevRound.next5.length !== 5) {
+    const crashAt = generateCrashPoint(mode);
+    const next5 = Array.from({ length: 5 }, () => generateCrashPoint(mode));
+    club19DevRound = {
+      roundId: `R-${now}`,
+      phase: 'waiting',
+      crashAt,
+      waitEndsAt: now + 4200,
+      next5,
+      updatedAt: now
+    };
+  }
+  return club19DevRound;
+}
+
+function hasPrivateDevAccess(req) {
+  if (!DEV_MONITOR_KEY) return true;
+  const providedKey = String(req.headers['x-dev-key'] || req.query?.key || '').trim();
+  if (providedKey && providedKey === DEV_MONITOR_KEY) return true;
+
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) return false;
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    return decoded?.role === 'admin';
+  } catch (_) {
+    return false;
+  }
 }
 
 function requireAuth(req, res, next) {
@@ -94,33 +144,80 @@ app.get('/api/health', (req, res) => {
 });
 
 app.post('/api/dev/round', (req, res) => {
-  const crashAt = Number(req.body?.crashAt);
-  if (!Number.isFinite(crashAt) || crashAt < 1) {
+  if (!hasPrivateDevAccess(req)) {
+    return res.status(403).json({ ok: false, error: 'Private monitor access denied' });
+  }
+
+  const crashAt = normalizeCrashValue(req.body?.crashAt);
+  if (crashAt === null) {
     return res.status(400).json({ ok: false, error: 'Invalid crashAt' });
   }
 
+  const base = ensureDevRound('classic');
   const next5 = Array.isArray(req.body?.next5)
-    ? req.body.next5
-        .map((v) => Number(v))
-        .filter((v) => Number.isFinite(v) && v >= 1)
-        .slice(0, 5)
-        .map((v) => Number(v.toFixed(2)))
-    : [];
+    ? req.body.next5.map(normalizeCrashValue).filter((v) => v !== null).slice(0, 5)
+    : base.next5;
+
+  const roundId = String(req.body?.roundId || base.roundId || `R-${Date.now()}`);
+  const phase = ['waiting', 'flying', 'crashed'].includes(req.body?.phase) ? req.body.phase : 'waiting';
+  const waitEndsAt = Number.isFinite(Number(req.body?.waitEndsAt))
+    ? Number(req.body.waitEndsAt)
+    : phase === 'waiting'
+      ? Date.now() + 4200
+      : 0;
 
   club19DevRound = {
-    roundId: String(req.body?.roundId || 'LIVE'),
-    phase: ['waiting', 'flying', 'crashed'].includes(req.body?.phase) ? req.body.phase : 'waiting',
-    crashAt: Number(crashAt.toFixed(2)),
-    waitEndsAt: Number.isFinite(Number(req.body?.waitEndsAt)) ? Number(req.body.waitEndsAt) : 0,
-    next5,
+    roundId,
+    phase,
+    crashAt,
+    waitEndsAt,
+    next5: next5.length === 5 ? next5 : base.next5,
     updatedAt: Date.now()
   };
 
+  roundSeedStore.set(roundId, { crashPoint: crashAt, updatedAt: Date.now() });
   return res.json({ ok: true, devRound: club19DevRound });
 });
 
-app.get('/api/dev/round', (_req, res) => {
+app.get('/api/dev/round', (req, res) => {
+  if (!hasPrivateDevAccess(req)) {
+    return res.status(403).json({ ok: false, error: 'Private monitor access denied' });
+  }
   return res.json({ ok: true, devRound: club19DevRound });
+});
+
+app.post('/api/game/crash-point', (req, res) => {
+  const mode = req.body?.mode === 'turbo' ? 'turbo' : 'classic';
+  const now = Date.now();
+  const roundId = `R-${now}`;
+
+  let crashPoint;
+  let next5;
+
+  if (club19DevRound && Array.isArray(club19DevRound.next5) && club19DevRound.next5.length === 5) {
+    crashPoint = normalizeCrashValue(club19DevRound.next5[0]) ?? generateCrashPoint(mode);
+    next5 = [...club19DevRound.next5.slice(1), generateCrashPoint(mode)];
+  } else {
+    crashPoint = generateCrashPoint(mode);
+    next5 = Array.from({ length: 5 }, () => generateCrashPoint(mode));
+  }
+
+  club19DevRound = {
+    roundId,
+    phase: 'waiting',
+    crashAt: crashPoint,
+    waitEndsAt: now + 4200,
+    next5,
+    updatedAt: now
+  };
+
+  roundSeedStore.set(roundId, { crashPoint, updatedAt: now });
+  if (roundSeedStore.size > 200) {
+    const oldestKey = roundSeedStore.keys().next().value;
+    roundSeedStore.delete(oldestKey);
+  }
+
+  return res.json({ ok: true, roundId, crashPoint, next5 });
 });
 
 app.get('/api/settings', async (req, res) => {
