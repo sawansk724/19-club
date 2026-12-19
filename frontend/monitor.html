@@ -67,6 +67,10 @@
       background: var(--emerald);
       box-shadow: 0 0 10px var(--emerald);
     }
+    .live-dot.offline {
+      background: var(--crimson);
+      box-shadow: 0 0 10px var(--crimson);
+    }
     .header-right { display: flex; align-items: center; gap: 8px; }
     .round-id {
       font-size: 11px;
@@ -91,7 +95,7 @@
       position: absolute;
       top: 44px;
       right: 0;
-      width: 204px;
+      width: 212px;
       background: #121219;
       border: 1px solid rgba(230, 195, 120, 0.32);
       border-radius: 16px;
@@ -235,16 +239,15 @@
 <body>
   <div class="bot">
     <div class="header">
-      <div class="brand-pill"><span class="live-dot"></span>19° CLUB VIP</div>
+      <div class="brand-pill"><span class="live-dot" id="liveDot"></span>19° CLUB VIP</div>
       <div class="header-right">
-        <div class="round-id" id="roundId">#1024</div>
+        <div class="round-id" id="roundId">#---</div>
         <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu">⋮</button>
       </div>
       <div class="menu-popover hidden" id="menuPopover">
         <button type="button" class="menu-item" id="toggleQueueItem">Show Next 5</button>
-        <button type="button" class="menu-item" id="regenItem">Refresh 5 Queue</button>
-        <button type="button" class="menu-item" id="pauseItem">Pause Loop</button>
-        <button type="button" class="menu-item" id="paceItem">Pace: Aviator (6s)</button>
+        <button type="button" class="menu-item" id="forceSyncItem">Force Sync Now</button>
+        <button type="button" class="menu-item" id="pauseItem">Pause Radar</button>
       </div>
     </div>
 
@@ -261,27 +264,34 @@
     <div class="queue-drawer hidden" id="queueDrawer">
       <div class="queue-top">
         <span>NEXT 5 CRASHES</span>
-        <span id="loopState">SYNC / AUTO</span>
+        <span id="loopState">LIVE SYNC</span>
       </div>
       <div class="queue-grid" id="queueGrid"></div>
     </div>
 
-    <div class="foot" id="sourceFoot">Mode: Waiting for Aviator tab</div>
+    <div class="foot" id="sourceFoot">Connecting to server...</div>
   </div>
 
   <script>
     (() => {
       const STORAGE_KEY = 'club19_dev_round';
-      const PACES = [6, 9, 12];
-      let paceIdx = 0;
+      const DEFAULT_API_BASE = 'https://one9-club.onrender.com';
+      const urlParams = new URLSearchParams(window.location.search);
+      const DEV_KEY = (urlParams.get('key') || localStorage.getItem('club19_dev_key') || '').trim();
+
+      function resolveApiBase() {
+        const override = window.CLUB19_API_BASE || localStorage.getItem('club19_api_base') || '';
+        if (override) return String(override).replace(/\/+$/, '');
+        const host = window.location?.hostname || '';
+        if (host === 'localhost' || host === '127.0.0.1') return '';
+        return DEFAULT_API_BASE;
+      }
 
       let paused = false;
       let showQueue = false;
-      let fallbackTimer = PACES[paceIdx];
-      let fallbackPhase = 'SCANNING';
-      let fallbackSeed = 1024;
-      let fallbackQueue = [2.14, 1.42, 6.85, 1.88, 4.10];
       let serverRound = null;
+      let serverReachable = false;
+      let clockOffsetMs = 0;
       let lastLockedRound = '';
       let rafId = null;
 
@@ -291,28 +301,20 @@
         return Number(n.toFixed(2));
       }
 
-      function drawQueue(list) {
-        const el = document.getElementById('queueGrid');
-        if (!el) return;
-        const arr = Array.isArray(list) && list.length ? list.slice(0, 5) : fallbackQueue;
-        el.innerHTML = arr.map((v, i) => `
-          <div class="q-item ${i === 0 ? 'first' : ''}">
-            <small>${i === 0 ? 'NEXT' : '+' + (i + 1)}</small>
-            <strong>${Number(v).toFixed(2)}x</strong>
-          </div>
-        `).join('');
-      }
-
       function parseRoundPayload(d) {
-        const crash = normalizeCrash(d?.crashAt);
+        if (!d || typeof d !== 'object') return null;
+        const crash = normalizeCrash(d.crashAt);
         if (crash === null) return null;
+        const next5 = Array.isArray(d.next5)
+          ? d.next5.map(normalizeCrash).filter((v) => v !== null).slice(0, 5)
+          : [];
         return {
           roundId: String(d.roundId || 'LIVE'),
-          phase: String(d.phase || 'waiting'),
+          phase: ['waiting', 'flying', 'crashed'].includes(d.phase) ? d.phase : 'waiting',
           crashAt: crash,
-          waitEndsAt: Number(d.waitEndsAt || 0),
-          updatedAt: Number(d.updatedAt || 0),
-          next5: Array.isArray(d.next5) ? d.next5.map(normalizeCrash).filter(Boolean).slice(0, 5) : fallbackQueue
+          waitEndsAt: Number.isFinite(Number(d.waitEndsAt)) ? Number(d.waitEndsAt) : 0,
+          updatedAt: Number.isFinite(Number(d.updatedAt)) ? Number(d.updatedAt) : Date.now(),
+          next5
         };
       }
 
@@ -326,14 +328,51 @@
         }
       }
 
+      function drawQueue(list) {
+        const el = document.getElementById('queueGrid');
+        if (!el) return;
+        if (!Array.isArray(list) || !list.length) {
+          el.innerHTML = Array.from({ length: 5 }, (_, i) => `
+            <div class="q-item ${i === 0 ? 'first' : ''}">
+              <small>${i === 0 ? 'NEXT' : '+' + (i + 1)}</small>
+              <strong>--</strong>
+            </div>
+          `).join('');
+          return;
+        }
+        el.innerHTML = list.slice(0, 5).map((v, i) => `
+          <div class="q-item ${i === 0 ? 'first' : ''}">
+            <small>${i === 0 ? 'NEXT' : '+' + (i + 1)}</small>
+            <strong>${Number(v).toFixed(2)}x</strong>
+          </div>
+        `).join('');
+      }
+
       async function pollServerRound() {
         try {
-          const res = await fetch('/api/dev/round', { cache: 'no-store' });
-          if (!res.ok) return;
+          const headers = {};
+          if (DEV_KEY) headers['x-dev-key'] = DEV_KEY;
+          const query = DEV_KEY ? `?key=${encodeURIComponent(DEV_KEY)}` : '';
+          const reqStart = Date.now();
+          const res = await fetch(`${resolveApiBase()}/api/dev/round${query}`, {
+            headers,
+            cache: 'no-store'
+          });
+          if (!res.ok) {
+            serverReachable = false;
+            return;
+          }
           const json = await res.json();
+          serverReachable = true;
           const parsed = parseRoundPayload(json?.devRound);
-          if (parsed) serverRound = parsed;
-        } catch (_e) {}
+          if (parsed) {
+            const serverNow = parsed.updatedAt || Date.now();
+            clockOffsetMs = serverNow - ((reqStart + Date.now()) / 2);
+            serverRound = parsed;
+          }
+        } catch (_e) {
+          serverReachable = false;
+        }
       }
 
       function applyVisual(isLocked, roundText, valueText, statusText) {
@@ -342,52 +381,48 @@
         const tagEl = document.getElementById('ringTag');
         const valEl = document.getElementById('ringValue');
         const subEl = document.getElementById('subStatus');
+        const dotEl = document.getElementById('liveDot');
 
         if (roundEl) roundEl.textContent = roundText;
         if (wrapEl) wrapEl.classList.toggle('locked', isLocked);
         if (tagEl) tagEl.textContent = isLocked ? 'CRASH AT' : 'SCANNING';
         if (valEl) valEl.textContent = valueText;
+        if (dotEl) dotEl.classList.toggle('offline', !serverReachable);
         if (subEl) {
           subEl.className = isLocked ? 'sub-status locked' : 'sub-status';
           subEl.textContent = statusText;
         }
       }
 
-      let prevNow = performance.now();
-      function tick(now) {
-        const dt = Math.min(0.05, Math.max(0, (now - prevNow) / 1000));
-        prevNow = now;
-
+      function tick() {
         if (!paused) {
           const localLive = readLocalGameState();
-          const remoteLive = serverRound && Date.now() - serverRound.updatedAt < 120000 ? serverRound : null;
-          const live =
-            localLive && remoteLive
-              ? (localLive.updatedAt >= remoteLive.updatedAt ? localLive : remoteLive)
-              : (localLive || remoteLive);
-
+          const remoteLive = serverRound && (Date.now() - serverRound.updatedAt < 180000) ? serverRound : null;
+          const active = remoteLive || (localLive && (Date.now() - localLive.updatedAt < 180000) ? localLive : null);
           const footEl = document.getElementById('sourceFoot');
 
-          if (live && Date.now() - live.updatedAt < 120000) {
-            if (footEl) {
-              footEl.textContent = remoteLive && (!localLive || remoteLive.updatedAt > localLive.updatedAt)
-                ? 'Mode: Live sync via server (phone/PC)'
-                : 'Mode: Exact sync with aviator.js';
-            }
-            drawQueue(live.next5);
+          if (active) {
+            const syncedNow = Date.now() + (remoteLive ? clockOffsetMs : 0);
+            const leftMs = (active.waitEndsAt || 0) - syncedNow;
+            drawQueue(active.next5);
 
-            const leftMs = live.waitEndsAt - Date.now();
-            if (live.phase === 'waiting' && leftMs > 0) {
+            if (footEl) {
+              footEl.textContent = remoteLive
+                ? 'Mode: Synced with Render server'
+                : 'Mode: Synced with local Aviator tab';
+            }
+
+            if (active.phase === 'waiting' && leftMs > 0) {
               lastLockedRound = '';
               applyVisual(
                 false,
-                live.roundId,
+                active.roundId,
                 '--',
-                `Scanning Aviator round... ${(leftMs / 1000).toFixed(1)}s`
+                `Scanning round... ${(leftMs / 1000).toFixed(1)}s`
               );
             } else {
-              if (lastLockedRound !== live.roundId) {
-                lastLockedRound = live.roundId;
+              if (lastLockedRound !== active.roundId) {
+                lastLockedRound = active.roundId;
                 const coreEl = document.getElementById('ringCore');
                 if (coreEl) {
                   coreEl.classList.remove('flash');
@@ -395,33 +430,19 @@
                   coreEl.classList.add('flash');
                 }
               }
-              const statusMsg = live.phase === 'crashed'
-                ? `Flew Away at ${live.crashAt.toFixed(2)}x`
-                : `Exact Crash: ${live.crashAt.toFixed(2)}x (Live Round)`;
-              applyVisual(true, live.roundId, `${live.crashAt.toFixed(2)}x`, statusMsg);
+              const statusMsg = active.phase === 'crashed'
+                ? `Flew Away at ${active.crashAt.toFixed(2)}x`
+                : `Exact Crash: ${active.crashAt.toFixed(2)}x (Live)`;
+              applyVisual(true, active.roundId, `${active.crashAt.toFixed(2)}x`, statusMsg);
             }
           } else {
-            if (footEl) footEl.textContent = 'Mode: Waiting for Aviator tab (fallback)';
-            fallbackTimer -= dt;
-            const left = Math.max(0.1, fallbackTimer).toFixed(1);
-            if (fallbackPhase === 'SCANNING') {
-              applyVisual(false, `#${fallbackSeed}`, '--', `Scanning Aviator round... ${left}s`);
-              if (fallbackTimer <= 0) {
-                fallbackPhase = 'LOCKED';
-                fallbackTimer = 5.0;
-              }
-            } else {
-              const target = fallbackQueue[0];
-              applyVisual(true, `#${fallbackSeed}`, `${target.toFixed(2)}x`, `Locked: ${target.toFixed(2)}x • Next in ${left}s`);
-              if (fallbackTimer <= 0) {
-                fallbackSeed += 1;
-                fallbackPhase = 'SCANNING';
-                fallbackTimer = PACES[paceIdx];
-                fallbackQueue.shift();
-                fallbackQueue.push(Number((1.2 + Math.random() * 6).toFixed(2)));
-              }
+            drawQueue([]);
+            if (footEl) {
+              footEl.textContent = serverReachable
+                ? 'Mode: Waiting for active Aviator round'
+                : 'Mode: Disconnected from server';
             }
-            drawQueue(fallbackQueue);
+            applyVisual(false, '#---', '--', 'Waiting for Aviator round...');
           }
         }
 
@@ -443,10 +464,8 @@
         popover?.classList.add('hidden');
       });
 
-      document.getElementById('regenItem')?.addEventListener('click', () => {
-        fallbackSeed += 5;
-        fallbackQueue = Array.from({ length: 5 }, () => Number((1.2 + Math.random() * 7).toFixed(2)));
-        drawQueue(fallbackQueue);
+      document.getElementById('forceSyncItem')?.addEventListener('click', () => {
+        pollServerRound();
         popover?.classList.add('hidden');
       });
 
@@ -454,20 +473,12 @@
         paused = !paused;
         const pauseBtn = document.getElementById('pauseItem');
         const loopEl = document.getElementById('loopState');
-        if (pauseBtn) pauseBtn.textContent = paused ? 'Resume Loop' : 'Pause Loop';
-        if (loopEl) loopEl.textContent = paused ? 'PAUSED' : 'SYNC / AUTO';
+        if (pauseBtn) pauseBtn.textContent = paused ? 'Resume Radar' : 'Pause Radar';
+        if (loopEl) loopEl.textContent = paused ? 'PAUSED' : 'LIVE SYNC';
         popover?.classList.add('hidden');
       });
 
-      document.getElementById('paceItem')?.addEventListener('click', () => {
-        paceIdx = (paceIdx + 1) % PACES.length;
-        const paceBtn = document.getElementById('paceItem');
-        if (paceBtn) paceBtn.textContent = `Pace: Aviator (${PACES[paceIdx]}s)`;
-        fallbackTimer = PACES[paceIdx];
-        popover?.classList.add('hidden');
-      });
-
-      const pollInterval = setInterval(pollServerRound, 800);
+      const pollInterval = setInterval(pollServerRound, 900);
       pollServerRound();
 
       window.addEventListener('beforeunload', () => {
@@ -475,7 +486,7 @@
         if (rafId) cancelAnimationFrame(rafId);
       });
 
-      drawQueue(fallbackQueue);
+      drawQueue([]);
       rafId = requestAnimationFrame(tick);
     })();
   </script>
