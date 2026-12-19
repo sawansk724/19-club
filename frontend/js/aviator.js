@@ -560,16 +560,24 @@
       this.generateRoundBets();
       this.drawStage(0);
 
+      const { next5 } = this.getOrCreateNext5Sequence(this.crashPoint);
+      let nextCrash = next5[0] ?? 1.85;
+      let nextRoundId = `R-${Date.now()}`;
+
       try {
         const cp = await window.Club19.api('/api/game/crash-point', {
           method: 'POST',
           body: JSON.stringify({ mode: this.mode })
         });
-        this.crashPoint = this.normalizeCrashValue(cp?.crashPoint) ?? 1.85;
-        this.roundId = cp?.roundId || `R-${Date.now()}`;
-      } catch (_e) {
-        this.crashPoint = Number((1.15 + Math.random() * 3.2).toFixed(2));
+        const serverCrash = this.normalizeCrashValue(cp?.crashPoint);
+        if (serverCrash !== null) nextCrash = serverCrash;
+        if (cp?.roundId) nextRoundId = String(cp.roundId);
+      } catch (err) {
+        console.warn('[Aviator] crash-point API failed, using monitor sequence:', err.message);
       }
+
+      this.crashPoint = nextCrash;
+      this.roundId = nextRoundId;
 
       const waitDuration = 4200;
       this.syncDevMonitor(this.roundId, this.crashPoint, waitDuration, 'waiting');
