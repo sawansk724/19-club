@@ -107,6 +107,7 @@
     normalizeEndpoint(url) {
       if (url === '/api/login') return '/api/auth/login';
       if (url === '/api/register') return '/api/auth/register';
+      if (url === '/api/deposit') return '/api/deposits';
       if (url && url.startsWith('/api/user/')) return '/api/me';
       return url;
     },
@@ -150,6 +151,13 @@
         console.error('[Club19] API error:', targetUrl, err.message);
         throw err;
       }
+    },
+
+    async submitDeposit(payload) {
+      return this.api('/api/deposits', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
     },
 
     normalizeUser(raw) {
