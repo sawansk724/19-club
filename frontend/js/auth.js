@@ -26,7 +26,6 @@
           const parsed = JSON.parse(remembered);
           if (parsed.phone) document.getElementById('loginPhone').value = parsed.phone;
           if (parsed.email) document.getElementById('loginEmail').value = parsed.email;
-          if (parsed.password) document.getElementById('loginPassword').value = parsed.password;
         } catch (_e) {}
       }
     },
@@ -191,7 +190,6 @@
       const h = canvas.height;
       const { targetX, targetY, pieceSize, currentX } = this.captcha;
 
-      // Raindrop violet-floral atmospheric backdrop matching video
       const grad = ctx.createLinearGradient(0, 0, w, h);
       grad.addColorStop(0, '#1e1b2e');
       grad.addColorStop(0.5, '#3b1d4a');
@@ -199,7 +197,6 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Decorative petals & bokeh circles
       const petals = [
         { x: 65, y: 120, r: 34, color: 'rgba(139, 92, 246, 0.55)' },
         { x: 135, y: 110, r: 42, color: 'rgba(168, 85, 247, 0.5)' },
@@ -215,7 +212,6 @@
         ctx.fill();
       });
 
-      // Raindrops
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       for (let i = 0; i < 24; i += 1) {
         const rx = ((i * 53) % (w - 20)) + 10;
@@ -225,7 +221,6 @@
         ctx.fill();
       }
 
-      // Dashed target slot on the right
       ctx.save();
       this.drawPuzzlePath(ctx, targetX, targetY, pieceSize);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
@@ -236,7 +231,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // Draggable puzzle piece on the left
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
       ctx.shadowBlur = 10;
@@ -340,8 +334,17 @@
           body: JSON.stringify(payload)
         });
 
+        const token = data?.token || data?.accessToken || '';
+        if (token && window.Club19?.setToken) {
+          window.Club19.setToken(token);
+        }
+
         if (type === 'login' && document.getElementById('loginRemember')?.checked) {
-          localStorage.setItem('club19_remember', JSON.stringify(payload));
+          const safeRemember = {
+            phone: payload.phone || '',
+            email: payload.email || ''
+          };
+          localStorage.setItem('club19_remember', JSON.stringify(safeRemember));
         }
 
         this.closeCaptcha();
