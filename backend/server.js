@@ -139,6 +139,8 @@ function requireAdmin(req, res, next) {
   });
 }
 
+app.get('/favicon.ico', (_req, res) => res.status(204).end());
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', service: '19° CLUB' });
 });
@@ -321,21 +323,28 @@ app.get('/api/me', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/deposits', requireAuth, walletLimiter, async (req, res) => {
+async function handleDepositCreate(req, res) {
   try {
     const amount = Number(req.body.amount);
-    const utr = String(req.body.utr || '').replace(/\s+/g, '');
+    const utr = String(req.body.utr || req.body.utr_number || '').replace(/\s+/g, '');
 
     if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ error: 'Invalid deposit amount' });
     }
-    if (!/^\d{12}$/.test(utr)) {
+    if (utr && !/^\d{12}$/.test(utr)) {
       return res.status(400).json({ error: 'Enter valid 12-digit UTR number' });
     }
 
+    const row = {
+      user_id: req.user.id,
+      amount,
+      status: 'pending'
+    };
+    if (utr) row.utr = utr;
+
     const { data, error } = await supabase
       .from('deposits')
-      .insert([{ user_id: req.user.id, amount, utr, status: 'pending' }])
+      .insert([row])
       .select('*')
       .single();
 
@@ -346,12 +355,15 @@ app.post('/api/deposits', requireAuth, walletLimiter, async (req, res) => {
       throw error;
     }
 
-    res.status(201).json({ message: 'Deposit submitted for verification', deposit: data });
+    return res.status(201).json({ message: 'Deposit submitted for verification', deposit: data });
   } catch (err) {
     console.error('[Wallet] Deposit error:', err.message || err);
-    res.status(500).json({ error: 'Deposit submission failed' });
+    return res.status(500).json({ error: 'Deposit submission failed' });
   }
-});
+}
+
+app.post('/api/deposit', requireAuth, walletLimiter, handleDepositCreate);
+app.post('/api/deposits', requireAuth, walletLimiter, handleDepositCreate);
 
 app.post('/api/withdrawals', requireAuth, walletLimiter, async (req, res) => {
   try {
