@@ -1,793 +1,670 @@
 (() => {
-  const MinesGame = {
-    active: false,
-    totalTiles: 25,
-    minesCount: 3,
-    betAmount: 10,
-    autoGame: false,
-    activeRound: false,
-    autoRunning: false,
-    betId: null,
-    mineIndices: new Set(),
-    revealedIndices: new Set(),
-    selectedAutoIndices: new Set(),
-    currentMultiplier: 1.0,
-    currentGameId: '',
-    recentGameIds: [],
-    autoRevealTimer: null,
-    audioCtx: null,
+  const SAMPLE_DEPOSITS = [
+    { id: 'RC2026121712151532944', type: 'deposit', channel: 'UPI-QR', amount: 100.0, status: 'Failed', createdAt: '2026-12-17 12:15:15' },
+    { id: 'RC2026113001011079088', type: 'deposit', channel: 'UPI-QR', amount: 500.0, status: 'Complete', createdAt: '2026-11-30 01:01:10' },
+    { id: 'RC2026110401221011482', type: 'deposit', channel: 'UPI-QR', amount: 1000.0, status: 'Complete', createdAt: '2026-11-04 01:22:10' }
+  ];
+
+  const SAMPLE_WITHDRAWS = [
+    { id: 'WD2026113001022097048777c', type: 'withdraw', channel: 'BANK CARD', amount: 500.0, status: 'Completed', utr: '', remarks: '', createdAt: '2026-11-30 01:02:20' },
+    { id: 'WD20261104012338731048921d', type: 'withdraw', channel: 'BANK CARD', amount: 400.0, status: 'Completed', utr: '318367350457', remarks: '', createdAt: '2026-11-04 01:23:38' },
+    { id: 'WD20261026165640451048898c', type: 'withdraw', channel: 'BANK CARD', amount: 300.0, status: 'Completed', utr: '240988365889', remarks: '', createdAt: '2026-10-26 16:56:40' },
+    { id: 'WD20261001005814910304877c', type: 'withdraw', channel: 'BANK CARD', amount: 400.0, status: 'Completed', utr: '402542441632', remarks: '', createdAt: '2026-10-01 00:58:14' },
+    { id: 'WD20260927210727251048478g', type: 'withdraw', channel: 'BANK CARD', amount: 250.0, status: 'Completed', utr: '758567226789', remarks: '', createdAt: '2026-09-27 21:07:27' }
+  ];
+
+  const UPI_PAYEE_ID = 'oxycore@ibl';
+  const UPI_PAYEE_NAME = '19 Club';
+
+  const WalletModule = {
+    selectedChannel: 'UPI-QR',
+    selectedWdMethod: 'BANK CARD',
+    depHistFilter: 'all',
+    wdHistFilter: 'all',
+    activeDepositOrderId: '',
+    activeDepositAmount: 100,
+    checkoutTimerId: null,
+    checkoutRemainingSec: 900,
 
     init() {
-      this.currentGameId = this.generateGameId();
-      this.bindControls();
-      this.renderGameIdDropdown();
-      this.renderBoard();
-      this.updateReadouts();
+      this.bindDeposit();
+      this.bindCheckoutModal();
+      this.bindWithdraw();
+      this.bindHistoryViews();
+      this.syncDepositUpiBox();
     },
 
-    generateGameId() {
-      return `M${Math.floor(1000000 + Math.random() * 8999999)}`;
+    formatTs(raw) {
+      if (!raw) return '--';
+      if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(raw)) return raw;
+      const d = new Date(raw);
+      if (Number.isNaN(d.getTime())) return String(raw);
+      return d.toISOString().replace('T', ' ').slice(0, 19);
     },
 
-    onEnter() {
-      this.active = true;
-      const soundToggle = document.getElementById('minesToggleSound');
-      if (soundToggle) soundToggle.checked = Boolean(window.Club19.state.soundEnabled);
+    buildUpiIntent(amount, note = '19ClubDeposit') {
+      const amt = Number(amount || 0);
+      const safeAmt = Number.isFinite(amt) && amt >= 100 ? amt.toFixed(2) : '100.00';
+      const params = new URLSearchParams({
+        pa: UPI_PAYEE_ID,
+        pn: UPI_PAYEE_NAME,
+        am: safeAmt,
+        cu: 'INR',
+        tn: String(note || '19ClubDeposit').slice(0, 40)
+      });
+      return `upi://pay?${params.toString()}`;
+    },
 
-      const betInput = document.getElementById('minesBetInput');
-      if (betInput && !this.activeRound) {
-        betInput.value = this.betAmount.toFixed(2);
+    syncDepositUpiBox() {
+      const amtInput = document.getElementById('depAmountInput');
+      const rawAmt = Number(amtInput?.value || 0);
+      const validAmt = Number.isFinite(rawAmt) && rawAmt >= 100 ? rawAmt : 100;
+
+      const upiEl = document.getElementById('depositUpiDisplay');
+      if (upiEl) upiEl.textContent = 'Hidden until checkout';
+
+      const sticky = document.getElementById('depStickyMethod');
+      if (sticky) sticky.textContent = `${this.selectedChannel} (₹${validAmt})`;
+    },
+
+    openCheckoutModal(amount, orderId = '') {
+      this.activeDepositAmount = Number(amount || 100);
+      this.activeDepositOrderId = orderId || `RC${Date.now()}`;
+
+      const intentUrl = this.buildUpiIntent(this.activeDepositAmount, this.activeDepositOrderId);
+      const titleEl = document.getElementById('checkoutAmountTitle');
+      if (titleEl) titleEl.textContent = `₹${this.activeDepositAmount.toFixed(2)}`;
+
+      const upiEl = document.getElementById('checkoutUpiId');
+      if (upiEl) upiEl.textContent = UPI_PAYEE_ID;
+
+      const qrEl = document.getElementById('checkoutQrImg');
+      if (qrEl) {
+        qrEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(intentUrl)}`;
       }
 
-      if (!this.activeRound && !this.autoRunning) {
-        this.revealedIndices.clear();
-        this.mineIndices.clear();
-        this.renderBoard(false);
-        this.updateReadouts();
+      const paytmBtn = document.getElementById('checkoutPaytmBtn');
+      const phonePeBtn = document.getElementById('checkoutPhonePeBtn');
+      if (paytmBtn) paytmBtn.setAttribute('href', intentUrl);
+      if (phonePeBtn) phonePeBtn.setAttribute('href', intentUrl);
+
+      const utrInput = document.getElementById('checkoutUtrInput');
+      if (utrInput) utrInput.value = '';
+      this.updateCheckoutSubmitState();
+
+      this.startCheckoutTimer(900);
+      document.getElementById('upiCheckoutModal')?.classList.remove('hidden');
+    },
+
+    closeCheckoutModal() {
+      if (this.checkoutTimerId) {
+        clearInterval(this.checkoutTimerId);
+        this.checkoutTimerId = null;
       }
+      document.getElementById('upiCheckoutModal')?.classList.add('hidden');
     },
 
-    onLeave() {
-      this.active = false;
-      clearTimeout(this.autoRevealTimer);
-      this.autoRunning = false;
-      this.closeAllPopovers();
-    },
+    startCheckoutTimer(seconds = 900) {
+      this.checkoutRemainingSec = seconds;
+      const timerEl = document.getElementById('checkoutTimerText');
+      const renderTime = () => {
+        const mins = String(Math.floor(this.checkoutRemainingSec / 60)).padStart(2, '0');
+        const secs = String(this.checkoutRemainingSec % 60).padStart(2, '0');
+        if (timerEl) timerEl.textContent = `${mins}:${secs}`;
+      };
+      renderTime();
 
-    closeAllPopovers() {
-      document.getElementById('minesMenuDrawer')?.classList.add('hidden');
-      document.getElementById('minesGameIdDropdown')?.classList.add('hidden');
-      document.getElementById('minesPresetPopover')?.classList.add('hidden');
-    },
-
-    // ==================== WEB AUDIO ENGINE ====================
-    ensureAudioCtx() {
-      try {
-        if (!this.audioCtx) {
-          const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (!AudioContext) return null;
-          this.audioCtx = new AudioContext();
+      if (this.checkoutTimerId) clearInterval(this.checkoutTimerId);
+      this.checkoutTimerId = setInterval(() => {
+        this.checkoutRemainingSec -= 1;
+        renderTime();
+        if (this.checkoutRemainingSec <= 0) {
+          this.closeCheckoutModal();
+          window.Club19.showToast('Deposit timer expired. Please create a new order.', 'error');
         }
-        if (this.audioCtx.state === 'suspended') {
-          this.audioCtx.resume().catch(() => {});
-        }
-        return this.audioCtx;
-      } catch (_e) {
-        return null;
-      }
+      }, 1000);
     },
 
-    playTone(freq, duration = 0.08, type = 'sine', volume = 0.06, endFreq = null) {
-      if (!window.Club19?.state?.soundEnabled) return;
-      const ctx = this.ensureAudioCtx();
-      if (!ctx) return;
-      try {
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        if (endFreq && endFreq > 0) {
-          osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
-        }
-        gain.gain.setValueAtTime(volume, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + duration);
-      } catch (_e) {}
+    updateCheckoutSubmitState() {
+      const utr = (document.getElementById('checkoutUtrInput')?.value || '').replace(/\D/g, '');
+      const btn = document.getElementById('checkoutSubmitUtrBtn');
+      if (!btn) return;
+      const valid = utr.length === 12;
+      btn.disabled = !valid;
+      btn.textContent = valid ? 'Submit UTR' : 'Submit (UTR not entered)';
     },
 
-    playClick() {
-      this.playTone(680, 0.045, 'triangle', 0.045, 520);
-    },
-
-    playBetSound() {
-      this.playTone(380, 0.14, 'triangle', 0.06, 580);
-    },
-
-    playGemSound(gemCount = 1) {
-      if (!window.Club19?.state?.soundEnabled) return;
-      const base = 520 + Math.min(gemCount, 12) * 45;
-      this.playTone(base, 0.12, 'sine', 0.07, base * 1.25);
-      setTimeout(() => this.playTone(base * 1.5, 0.14, 'triangle', 0.05), 45);
-    },
-
-    playBombSound() {
-      this.playTone(170, 0.34, 'sawtooth', 0.08, 42);
-      setTimeout(() => this.playTone(95, 0.25, 'triangle', 0.06, 36), 50);
-    },
-
-    playCashoutSound() {
-      if (!window.Club19?.state?.soundEnabled) return;
-      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-        setTimeout(() => this.playTone(freq, 0.14, 'triangle', 0.065), idx * 65);
-      });
-    },
-
-    // ==================== CONTROLS & MENU ====================
-    bindControls() {
-      document.getElementById('minesLobbyBtn')?.addEventListener('click', () => {
-        this.playClick();
-        window.Club19.navigate('home');
+    bindCheckoutModal() {
+      const utrInput = document.getElementById('checkoutUtrInput');
+      utrInput?.addEventListener('input', () => {
+        utrInput.value = utrInput.value.replace(/\D/g, '').slice(0, 12);
+        this.updateCheckoutSubmitState();
       });
 
-      document.getElementById('minesHowToPlayBtn')?.addEventListener('click', () => {
-        this.playClick();
-        this.openHowToPlayModal();
+      document.getElementById('checkoutCopyUpiBtn')?.addEventListener('click', () => {
+        navigator.clipboard?.writeText(UPI_PAYEE_ID).catch(() => {});
+        window.Club19.showToast('UPI copied', 'success');
       });
 
-      document.getElementById('minesMenuBtn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.playClick();
-        document.getElementById('minesGameIdDropdown')?.classList.add('hidden');
-        document.getElementById('minesPresetPopover')?.classList.add('hidden');
-        document.getElementById('minesMenuDrawer')?.classList.toggle('hidden');
-      });
-
-      document.getElementById('minesToggleSound')?.addEventListener('change', (e) => {
-        const enabled = Boolean(e.target.checked);
-        window.Club19.state.soundEnabled = enabled;
-        const avSound = document.getElementById('toggleSound');
-        if (avSound) avSound.checked = enabled;
-        if (enabled) this.playClick();
-        window.Club19.showToast(`Sound ${enabled ? 'On' : 'Off'}`, 'success');
-      });
-
-      document.getElementById('minesDrawerHistoryBtn')?.addEventListener('click', () => {
-        this.playClick();
-        this.closeAllPopovers();
-        window.WalletModule?.openGameHistoryModal();
-      });
-
-      document.getElementById('minesDrawerRulesBtn')?.addEventListener('click', () => {
-        this.playClick();
-        this.closeAllPopovers();
-        window.Club19.openModal(
-          'Game Rules',
-          `
-          <ul class="rules-list">
-            <li><strong>MINES 5×5 Grid:</strong> Choose between <strong>1 and 24</strong> hidden mines before starting a round.</li>
-            <li>Each safe tile reveals a glowing <strong>💎 Diamond</strong> and increases your round multiplier.</li>
-            <li>Cash out anytime after at least 1 safe pick to lock in your INR payout.</li>
-            <li>In <strong>Auto Game</strong> mode, tap tiles to pre-select them (green border), then tap <strong>BET</strong> to resolve all selected tiles at once.</li>
-          </ul>`
-        );
-      });
-
-      document.getElementById('minesDrawerLimitsBtn')?.addEventListener('click', () => {
-        this.playClick();
-        this.closeAllPopovers();
-        window.Club19.openModal(
-          'Game Limits',
-          `
-          <div class="history-list">
-            <div class="history-item"><span>Minimum Bet</span><strong>1.00 INR</strong></div>
-            <div class="history-item"><span>Maximum Bet</span><strong>50,000.00 INR</strong></div>
-            <div class="history-item"><span>Mines Range</span><strong>1 – 24 Mines</strong></div>
-            <div class="history-item"><span>Max Profit per Round</span><strong>500,000.00 INR</strong></div>
-          </div>`
-        );
-      });
-
-      document.getElementById('minesDrawerLangBtn')?.addEventListener('click', () => {
-        this.playClick();
-        this.closeAllPopovers();
-        window.Club19.toggleLanguage();
-      });
-
-      document.getElementById('minesDrawerFullscreenBtn')?.addEventListener('click', () => {
-        this.playClick();
-        this.closeAllPopovers();
+      document.getElementById('checkoutPasteUtrBtn')?.addEventListener('click', async () => {
         try {
-          if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-            document.documentElement.requestFullscreen().catch(() => {
-              window.Club19.showToast('Fullscreen mode toggled', 'success');
-            });
-          } else if (document.fullscreenElement && document.exitFullscreen) {
-            document.exitFullscreen().catch(() => {});
-          } else {
-            window.Club19.showToast('Fullscreen view active', 'success');
-          }
-        } catch (_e) {
-          window.Club19.showToast('Fullscreen view active', 'success');
+          const text = (await navigator.clipboard.readText()) || '';
+          const digits = text.replace(/\D/g, '').slice(0, 12);
+          if (utrInput) utrInput.value = digits;
+          this.updateCheckoutSubmitState();
+          window.Club19.showToast(
+            digits.length === 12 ? 'UTR pasted' : 'Clipboard me 12-digit UTR nahi mila',
+            digits.length === 12 ? 'success' : 'error'
+          );
+        } catch {
+          window.Club19.showToast('Clipboard permission denied', 'error');
         }
       });
 
-      // Game ID dropdown
-      document.getElementById('minesGameIdBtn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.playClick();
-        document.getElementById('minesMenuDrawer')?.classList.add('hidden');
-        document.getElementById('minesPresetPopover')?.classList.add('hidden');
-        this.renderGameIdDropdown();
-        document.getElementById('minesGameIdDropdown')?.classList.toggle('hidden');
+      document.getElementById('checkoutCancelBtn')?.addEventListener('click', () => {
+        this.closeCheckoutModal();
       });
 
-      // RANDOM tile picker
-      document.getElementById('minesRandomBtn')?.addEventListener('click', () => {
-        if (this.autoRunning) return;
-        this.playClick();
-        if (this.activeRound) {
-          const available = [];
-          for (let i = 0; i < this.totalTiles; i += 1) {
-            if (!this.revealedIndices.has(i)) available.push(i);
-          }
-          if (available.length) {
-            const pick = available[Math.floor(Math.random() * available.length)];
-            this.onTileClick(pick);
-          }
-          return;
-        }
+      document.getElementById('checkoutSubmitUtrBtn')?.addEventListener('click', async () => {
+        const user = window.Club19.state.user;
+        const utr = (utrInput?.value || '').replace(/\D/g, '');
+        if (!user || utr.length !== 12) return;
 
-        if (this.autoGame) {
-          const safeTotal = this.totalTiles - this.minesCount;
-          const pickCount = Math.min(3, Math.max(1, safeTotal));
-          this.selectedAutoIndices.clear();
-          const pool = Array.from({ length: this.totalTiles }, (_, idx) => idx);
-          while (this.selectedAutoIndices.size < pickCount && pool.length) {
-            const r = Math.floor(Math.random() * pool.length);
-            this.selectedAutoIndices.add(pool.splice(r, 1)[0]);
-          }
-          this.renderBoard(false);
-          this.updateReadouts();
-          return;
-        }
+        const btn = document.getElementById('checkoutSubmitUtrBtn');
+        btn.disabled = true;
+        btn.textContent = 'Verifying...';
 
-        window.Club19.showToast('Tap BET to start or enable Auto Game', 'success');
-      });
-
-      // Auto Game toggle
-      const autoToggle = document.getElementById('minesAutoGameToggle');
-      autoToggle?.addEventListener('change', (e) => {
-        if (this.activeRound || this.autoRunning) {
-          e.target.checked = this.autoGame;
-          return window.Club19.showToast('Finish or cash out current round first', 'error');
-        }
-        this.playClick();
-        this.autoGame = Boolean(e.target.checked);
-        this.selectedAutoIndices.clear();
-        this.revealedIndices.clear();
-        this.mineIndices.clear();
-        this.renderBoard(false);
-        this.updateReadouts();
-      });
-
-      // Mines count dropdown
-      const countSelect = document.getElementById('minesCountSelect');
-      countSelect?.addEventListener('change', (e) => {
-        if (this.activeRound || this.autoRunning) {
-          e.target.value = String(this.minesCount);
-          return window.Club19.showToast('Finish or cash out current round first', 'error');
-        }
-        this.playClick();
-        this.minesCount = Number(e.target.value || 3);
-        const maxSafe = this.totalTiles - this.minesCount;
-        if (this.selectedAutoIndices.size > maxSafe) {
-          const trimmed = Array.from(this.selectedAutoIndices).slice(0, maxSafe);
-          this.selectedAutoIndices = new Set(trimmed);
-          this.renderBoard(false);
-        }
-        this.updateReadouts();
-      });
-
-      // Bet amount controls
-      const betInput = document.getElementById('minesBetInput');
-      document.getElementById('minesDecBtn')?.addEventListener('click', () => {
-        if (this.activeRound || this.autoRunning) return;
-        this.playClick();
-        const cur = Number(betInput?.value || this.betAmount || 10);
-        const val = cur > 10 ? Math.max(10, cur - 10) : Math.max(1, cur - 1);
-        this.betAmount = val;
-        if (betInput) betInput.value = val.toFixed(2);
-        this.updateReadouts();
-      });
-
-      document.getElementById('minesIncBtn')?.addEventListener('click', () => {
-        if (this.activeRound || this.autoRunning) return;
-        this.playClick();
-        const cur = Number(betInput?.value || this.betAmount || 10);
-        const val = Math.min(50000, cur + 10);
-        this.betAmount = val;
-        if (betInput) betInput.value = val.toFixed(2);
-        this.updateReadouts();
-      });
-
-      betInput?.addEventListener('input', () => {
-        const parsed = Number(betInput.value);
-        this.betAmount = Number.isFinite(parsed) && parsed > 0 ? Math.min(50000, parsed) : 1;
-        this.updateReadouts();
-      });
-
-      betInput?.addEventListener('blur', () => {
-        const parsed = Number(betInput.value);
-        this.betAmount = Number.isFinite(parsed) && parsed >= 1 ? Math.min(50000, parsed) : 10;
-        betInput.value = this.betAmount.toFixed(2);
-        this.updateReadouts();
-      });
-
-      document.getElementById('minesPresetBtn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (this.activeRound || this.autoRunning) return;
-        this.playClick();
-        document.getElementById('minesMenuDrawer')?.classList.add('hidden');
-        document.getElementById('minesGameIdDropdown')?.classList.add('hidden');
-        document.getElementById('minesPresetPopover')?.classList.toggle('hidden');
-      });
-
-      document.querySelectorAll('#minesPresetPopover .mchip').forEach((chip) => {
-        chip.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (this.activeRound || this.autoRunning) return;
-          this.playClick();
-          const val = Number(chip.dataset.val || 10);
-          this.betAmount = val;
-          if (betInput) betInput.value = val.toFixed(2);
-          document.getElementById('minesPresetPopover')?.classList.add('hidden');
-          this.updateReadouts();
-        });
-      });
-
-      // Primary BET / Cash Out CTA
-      document.getElementById('minesPrimaryBtn')?.addEventListener('click', () => {
-        if (this.autoRunning) return;
-        if (this.activeRound) this.cashOut();
-        else this.startOrRunAuto();
-      });
-
-      // Error:33 insufficient balance OK button
-      document.getElementById('minesInsufficientOkBtn')?.addEventListener('click', () => {
-        this.playClick();
-        document.getElementById('minesInsufficientModal')?.classList.add('hidden');
-      });
-      document.getElementById('minesInsufficientModal')?.addEventListener('click', (e) => {
-        if (e.target.id === 'minesInsufficientModal') {
-          document.getElementById('minesInsufficientModal')?.classList.add('hidden');
-        }
-      });
-
-      // Outside click closes Mines drawers/popovers
-      document.addEventListener('click', (e) => {
-        if (
-          !e.target.closest('#minesMenuDrawer') &&
-          !e.target.closest('#minesMenuBtn') &&
-          !e.target.closest('#minesGameIdDropdown') &&
-          !e.target.closest('#minesGameIdBtn') &&
-          !e.target.closest('#minesPresetPopover') &&
-          !e.target.closest('#minesPresetBtn')
-        ) {
-          this.closeAllPopovers();
-        }
-      });
-    },
-
-    openHowToPlayModal() {
-      window.Club19.openModal(
-        'How to Play?',
-        `
-        <ol class="rules-list">
-          <li>Set your <strong>Bet</strong> amount (default <strong>10.00 INR</strong>) and select <strong>Mines</strong> (1–24) on the 5×5 board.</li>
-          <li>Tap <strong>BET</strong> and uncover tiles to collect 💎 gems — each safe tile boosts your <strong>Next</strong> payout multiplier.</li>
-          <li>Tap <strong>Cash Out</strong> anytime to claim your winnings before hitting a 💣 mine.</li>
-          <li>Toggle <strong>Auto Game</strong> to pre-pick tiles (green border) or tap <strong>RANDOM</strong> for automatic selection.</li>
-        </ol>`
-      );
-    },
-
-    showInsufficientModal() {
-      this.playTone(300, 0.12, 'triangle', 0.055, 210);
-      document.getElementById('minesInsufficientModal')?.classList.remove('hidden');
-    },
-
-    // ==================== MULTIPLIER & PAYOUT READOUTS ====================
-    calcRawMultiplier(gemsFound, mines) {
-      if (gemsFound <= 0) return 1.0;
-      let prob = 1.0;
-      for (let i = 0; i < gemsFound; i += 1) {
-        prob *= (this.totalTiles - mines - i) / (this.totalTiles - i);
-      }
-      return 0.97 / Math.max(prob, 0.0001);
-    },
-
-    calcMultiplier(gemsFound, mines) {
-      return Math.round(this.calcRawMultiplier(gemsFound, mines) * 100) / 100;
-    },
-
-    formatPayoutInr(val) {
-      const n = Math.round(Number(val || 0) * 100) / 100;
-      if (n <= 0) return '0 INR';
-      return `${n.toFixed(2)} INR`;
-    },
-
-    updateReadouts() {
-      const pill = document.getElementById('minesPayoutPill');
-      const btn = document.getElementById('minesPrimaryBtn');
-      const btnLabel = document.getElementById('minesPrimaryBtnLabel');
-      const gidLabel = document.getElementById('minesGameIdLabel');
-
-      const safeTotal = this.totalTiles - this.minesCount;
-      const gems = this.revealedIndices.size;
-      const rawMult = this.calcRawMultiplier(gems, this.minesCount);
-      this.currentMultiplier = Math.round(rawMult * 100) / 100;
-
-      if (gidLabel) {
-        gidLabel.textContent = this.activeRound || this.recentGameIds.length > 0
-          ? `Game ID: ${this.currentGameId}`
-          : 'Game ID:';
-      }
-
-      if (pill) {
-        if (this.autoGame) {
-          const picked = this.selectedAutoIndices.size;
-          const autoWin = picked > 0 ? this.betAmount * this.calcRawMultiplier(picked, this.minesCount) : 0;
-          pill.textContent = `Payout: ${this.formatPayoutInr(autoWin)}`;
-        } else if (this.activeRound) {
-          if (gems > 0) {
-            const curWin = this.betAmount * rawMult;
-            pill.textContent = `Payout: ${this.formatPayoutInr(curWin)}`;
-          } else {
-            const nextWin = this.betAmount * this.calcRawMultiplier(1, this.minesCount);
-            pill.textContent = `Next: ${this.formatPayoutInr(nextWin)}`;
-          }
-        } else {
-          const nextWin = this.betAmount * this.calcRawMultiplier(1, this.minesCount);
-          pill.textContent = `Next: ${this.formatPayoutInr(nextWin)}`;
-        }
-      }
-
-      if (btn && btnLabel) {
-        btn.classList.toggle('cashout-ready', this.activeRound && gems > 0);
-        if (!this.activeRound) {
-          btn.disabled = false;
-          btnLabel.textContent = 'BET';
-        } else if (gems === 0) {
-          btn.disabled = true;
-          btnLabel.textContent = 'PICK TILE';
-        } else {
-          btn.disabled = false;
-          const payout = Math.round(this.betAmount * rawMult * 100) / 100;
-          btnLabel.textContent = `Cash Out ${payout.toFixed(2)}`;
-        }
-      }
-    },
-
-    renderGameIdDropdown() {
-      const dd = document.getElementById('minesGameIdDropdown');
-      if (!dd) return;
-      if (!this.recentGameIds.length) {
-        dd.innerHTML = `<div class="mines-gid-item"><span>Current: ${window.Club19.escapeHtml(this.currentGameId)}</span><span>Ready</span></div>`;
-        return;
-      }
-      dd.innerHTML = this.recentGameIds
-        .slice(0, 5)
-        .map(
-          (item) => `
-          <div class="mines-gid-item">
-            <span>${window.Club19.escapeHtml(item.id)} (${item.mines}M)</span>
-            <strong style="color:${item.won ? '#4ade80' : '#f87171'};">${window.Club19.escapeHtml(item.result)}</strong>
-          </div>`
-        )
-        .join('');
-    },
-
-    recordGameResult(won, labelText) {
-      this.recentGameIds.unshift({
-        id: this.currentGameId,
-        mines: this.minesCount,
-        won,
-        result: labelText
-      });
-      if (this.recentGameIds.length > 10) this.recentGameIds.pop();
-      this.renderGameIdDropdown();
-    },
-
-    // ==================== 5x5 BOARD RENDER & INTERACTIONS ====================
-    renderBoard(revealAll = false) {
-      const grid = document.getElementById('minesGrid');
-      if (!grid) return;
-      grid.innerHTML = '';
-
-      for (let i = 0; i < this.totalTiles; i += 1) {
-        const tile = document.createElement('button');
-        tile.type = 'button';
-        tile.className = 'mine-tile';
-        tile.setAttribute('aria-label', `Tile ${i + 1}`);
-
-        const isRevealed = this.revealedIndices.has(i);
-        const isBomb = this.mineIndices.has(i);
-        const isAutoSelected = this.autoGame && this.selectedAutoIndices.has(i);
-
-        if (isRevealed) {
-          if (isBomb) {
-            tile.classList.add('revealed-bomb');
-            tile.textContent = '💥';
-          } else {
-            tile.classList.add('revealed-gem');
-            tile.textContent = '💎';
-          }
-        } else if (revealAll) {
-          tile.classList.add('dim-reveal');
-          if (isBomb) {
-            tile.classList.add('revealed-bomb');
-            tile.textContent = '💣';
-          } else {
-            tile.classList.add('revealed-gem');
-            tile.textContent = '💎';
-          }
-        } else if (isAutoSelected) {
-          tile.classList.add('selected-auto');
-        }
-
-        tile.addEventListener('click', () => this.onBoardTileTap(i));
-        grid.appendChild(tile);
-      }
-    },
-
-    onBoardTileTap(idx) {
-      if (this.autoRunning) return;
-
-      if (this.activeRound) {
-        this.onTileClick(idx);
-        return;
-      }
-
-      if (this.autoGame) {
-        this.playClick();
-        if (this.selectedAutoIndices.has(idx)) {
-          this.selectedAutoIndices.delete(idx);
-        } else {
-          const maxSafe = this.totalTiles - this.minesCount;
-          if (this.selectedAutoIndices.size >= maxSafe) {
-            window.Club19.showToast(`Max ${maxSafe} safe tiles for ${this.minesCount} mines`, 'error');
-            return;
-          }
-          this.selectedAutoIndices.add(idx);
-        }
-        this.renderBoard(false);
-        this.updateReadouts();
-        return;
-      }
-
-      this.playClick();
-      window.Club19.showToast('Tap BET to start a round', 'success');
-    },
-
-    generateMinePositions() {
-      const mines = new Set();
-      while (mines.size < this.minesCount) {
-        mines.add(Math.floor(Math.random() * this.totalTiles));
-      }
-      return mines;
-    },
-
-    async startOrRunAuto() {
-      const user = window.Club19.state.user;
-      if (!user) return;
-      this.ensureAudioCtx();
-
-      const amount = Number(document.getElementById('minesBetInput')?.value || this.betAmount);
-      if (!Number.isFinite(amount) || amount < 1) {
-        return window.Club19.showToast('Enter a valid bet amount', 'error');
-      }
-      if (amount > Number(user.balance || 0)) {
-        return this.showInsufficientModal();
-      }
-
-      if (this.autoGame) {
-        if (this.selectedAutoIndices.size === 0) {
-          return window.Club19.showToast('Select at least 1 tile for Auto Game', 'error');
-        }
-        await this.executeAutoRound(amount);
-        return;
-      }
-
-      await this.startManualGame(amount);
-    },
-
-    async startManualGame(amount) {
-      const user = window.Club19.state.user;
-      try {
-        this.currentGameId = this.generateGameId();
-        const data = await window.Club19.api('/api/game/bet', {
-          method: 'POST',
-          body: JSON.stringify({
-            userId: user.id,
-            game: 'mines',
-            mode: '25x',
-            minesCount: this.minesCount,
-            amount
-          })
-        });
-        window.Club19.setUser(data.user);
-        this.betId = data.bet.id;
-        this.betAmount = amount;
-        this.activeRound = true;
-        this.revealedIndices.clear();
-        this.mineIndices = this.generateMinePositions();
-
-        this.playBetSound();
-        this.renderBoard(false);
-        this.updateReadouts();
-      } catch (err) {
-        if (/insufficient/i.test(err.message)) {
-          this.showInsufficientModal();
-        } else {
-          window.Club19.showToast(err.message, 'error');
-        }
-      }
-    },
-
-    async executeAutoRound(amount) {
-      const user = window.Club19.state.user;
-      this.autoRunning = true;
-      this.currentGameId = this.generateGameId();
-
-      try {
-        const betResp = await window.Club19.api('/api/game/bet', {
-          method: 'POST',
-          body: JSON.stringify({
-            userId: user.id,
-            game: 'mines',
-            mode: '25x-auto',
-            minesCount: this.minesCount,
-            amount
-          })
-        });
-        window.Club19.setUser(betResp.user);
-        const betId = betResp.bet.id;
-        this.betAmount = amount;
-
-        this.mineIndices = this.generateMinePositions();
-        this.revealedIndices = new Set(this.selectedAutoIndices);
-
-        let hitMine = false;
-        this.selectedAutoIndices.forEach((idx) => {
-          if (this.mineIndices.has(idx)) hitMine = true;
-        });
-
-        this.renderBoard(true);
-
-        if (hitMine) {
-          this.playBombSound();
-          this.recordGameResult(false, 'Lost');
-          window.Club19.showToast('Boom! Auto Game hit a mine.', 'error');
-          await window.Club19.api('/api/game/loss', {
-            method: 'POST',
-            body: JSON.stringify({ userId: user.id, betId, multiplier: 0 })
-          }).catch(() => {});
-        } else {
-          const rawMult = this.calcRawMultiplier(this.selectedAutoIndices.size, this.minesCount);
-          const mult = Math.round(rawMult * 100) / 100;
-          const winAmount = Math.round(amount * rawMult * 100) / 100;
-
-          const winResp = await window.Club19.api('/api/game/win', {
+        try {
+          const data = await window.Club19.api('/api/deposit', {
             method: 'POST',
             body: JSON.stringify({
               userId: user.id,
-              betId,
-              game: 'mines',
-              mode: '25x-auto',
-              betAmount: amount,
-              multiplier: mult,
-              winAmount
+              orderId: this.activeDepositOrderId,
+              amount: this.activeDepositAmount,
+              channel: this.selectedChannel || 'UPI-QR',
+              upiId: UPI_PAYEE_ID,
+              utr
             })
           });
-          window.Club19.setUser(winResp.user);
-          this.playCashoutSound();
-          this.recordGameResult(true, `+${winAmount.toFixed(2)} INR`);
-          window.Club19.showToast(`Mines Win! +${window.Club19.formatINR(winAmount)}`, 'success');
-        }
-
-        clearTimeout(this.autoRevealTimer);
-        this.autoRevealTimer = setTimeout(() => {
-          this.revealedIndices.clear();
-          this.mineIndices.clear();
-          this.autoRunning = false;
-          this.renderBoard(false);
-          this.updateReadouts();
-        }, 1100);
-      } catch (err) {
-        this.autoRunning = false;
-        if (/insufficient/i.test(err.message)) {
-          this.showInsufficientModal();
-        } else {
+          if (data.user) window.Club19.setUser(data.user);
+          this.renderDepositHistoryLists();
+          this.closeCheckoutModal();
+          window.Club19.showToast(data.message || 'UTR submitted. Waiting for credit confirmation.', 'success');
+        } catch (err) {
           window.Club19.showToast(err.message, 'error');
+          this.updateCheckoutSubmitState();
         }
+      });
+    },
+
+    syncWalletView() {
+      const u = window.Club19.state.user;
+      if (!u) return;
+      const amt = Number(document.getElementById('wdAmountInput')?.value || 200);
+      const recv = document.getElementById('wdReceivedAmount');
+      if (recv) recv.textContent = window.Club19.formatINR(amt);
+      this.updateLinkedAccountDisplay();
+      this.updateDepositButtonState();
+      this.syncDepositUpiBox();
+      this.renderDepositHistoryLists();
+      this.renderWithdrawHistoryLists();
+    },
+
+    updateDepositButtonState() {
+      const val = Number(document.getElementById('depAmountInput')?.value || 0);
+      const btn = document.getElementById('depSubmitBtn');
+      if (btn) btn.classList.toggle('is-muted', !Number.isFinite(val) || val < 100);
+      this.syncDepositUpiBox();
+    },
+
+    updateLinkedAccountDisplay() {
+      const u = window.Club19.state.user;
+      if (!u) return;
+      const title = document.getElementById('wdAccountTitle');
+      const mask = document.getElementById('wdAccountMask');
+      if (!title || !mask) return;
+
+      if (this.selectedWdMethod === 'BANK CARD') {
+        title.textContent = 'State Bank of India';
+        mask.textContent = u.bankAccount || '427350****022';
+      } else if (this.selectedWdMethod === 'UPI') {
+        title.textContent = 'Verified UPI ID';
+        mask.textContent = u.upiId || UPI_PAYEE_ID;
+      } else {
+        title.textContent = 'USDT TRC20 Wallet';
+        mask.textContent = u.usdtAddress || 'T9ClubTRC20Wallet8891';
       }
     },
 
-    async onTileClick(idx) {
-      if (!this.activeRound || this.revealedIndices.has(idx)) return;
-      this.revealedIndices.add(idx);
+    bindDeposit() {
+      document.getElementById('depBackBtn')?.addEventListener('click', () => window.Club19.navigate('account'));
+      document.getElementById('depRefreshBtn')?.addEventListener('click', () => window.Club19.refreshUser(false));
 
-      if (this.mineIndices.has(idx)) {
-        this.activeRound = false;
-        this.playBombSound();
-        this.renderBoard(true);
-        this.updateReadouts();
-        this.recordGameResult(false, 'Lost');
-        window.Club19.showToast('Boom! You hit a mine.', 'error');
+      document.querySelectorAll('#depositChannelGrid .channel-tile').forEach((tile) => {
+        tile.addEventListener('click', () => {
+          document.querySelectorAll('#depositChannelGrid .channel-tile').forEach((t) => t.classList.remove('active'));
+          tile.classList.add('active');
+          this.selectedChannel = tile.dataset.channel || 'UPI-QR';
+          this.syncDepositUpiBox();
+        });
+      });
 
-        if (this.betId && window.Club19.state.user) {
-          window.Club19.api('/api/game/loss', {
+      const amtInput = document.getElementById('depAmountInput');
+      amtInput?.addEventListener('input', () => {
+        this.activeDepositOrderId = '';
+        this.updateDepositButtonState();
+      });
+
+      document.querySelectorAll('#depAmountChips .amt-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('#depAmountChips .amt-chip').forEach((c) => c.classList.remove('active'));
+          chip.classList.add('active');
+          if (amtInput) {
+            amtInput.value = chip.dataset.amount;
+            amtInput.readOnly = true;
+          }
+          this.activeDepositOrderId = '';
+          this.updateDepositButtonState();
+        });
+      });
+
+      document.getElementById('depClearBtn')?.addEventListener('click', () => {
+        if (amtInput) {
+          amtInput.value = '';
+          amtInput.readOnly = false;
+        }
+        this.activeDepositOrderId = '';
+        document.querySelectorAll('#depAmountChips .amt-chip').forEach((c) => c.classList.remove('active'));
+        this.updateDepositButtonState();
+      });
+
+      document.getElementById('depSubmitBtn')?.addEventListener('click', async () => {
+        const user = window.Club19.state.user;
+        if (!user) return;
+        const amount = Number(amtInput?.value || 0);
+
+        if (!Number.isFinite(amount) || amount < 100) {
+          return window.Club19.showToast('Minimum deposit amount is ₹100', 'error');
+        }
+
+        const btn = document.getElementById('depSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Loading...';
+
+        try {
+          let orderId = '';
+          if (window.Club19?.api) {
+            try {
+              const orderRes = await window.Club19.api('/api/deposit/init', {
+                method: 'POST',
+                body: JSON.stringify({ userId: user.id, amount, channel: this.selectedChannel, upiId: UPI_PAYEE_ID })
+              });
+              orderId = orderRes?.orderId || orderRes?.deposit?.id || '';
+            } catch {}
+          }
+          this.openCheckoutModal(amount, orderId);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Deposit';
+          this.updateDepositButtonState();
+        }
+      });
+    },
+
+    bindWithdraw() {
+      document.getElementById('wdBackBtn')?.addEventListener('click', () => window.Club19.navigate('account'));
+      document.getElementById('wdRefreshBtn')?.addEventListener('click', () => window.Club19.refreshUser(false));
+      document.getElementById('howToWithdrawBtn')?.addEventListener('click', () => {
+        document.getElementById('withdrawGuideModal')?.classList.remove('hidden');
+      });
+      document.getElementById('wdGuideOkBtn')?.addEventListener('click', () => {
+        document.getElementById('withdrawGuideModal')?.classList.add('hidden');
+      });
+
+      document.querySelectorAll('#wdMethodGrid .wd-method-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#wdMethodGrid .wd-method-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          this.selectedWdMethod = btn.dataset.method;
+          this.updateLinkedAccountDisplay();
+        });
+      });
+
+      document.getElementById('linkedAccountRow')?.addEventListener('click', () => {
+        const u = window.Club19.state.user;
+        if (!u) return;
+        const fieldLabel =
+          this.selectedWdMethod === 'BANK CARD'
+            ? 'Bank Account Number'
+            : this.selectedWdMethod === 'UPI'
+            ? 'UPI ID'
+            : 'USDT TRC20 Address';
+        const currentVal =
+          this.selectedWdMethod === 'BANK CARD'
+            ? u.bankAccount
+            : this.selectedWdMethod === 'UPI'
+            ? u.upiId
+            : u.usdtAddress;
+
+        window.Club19.openModal(
+          `Update ${this.selectedWdMethod}`,
+          `
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <label style="font-size:12px;font-weight:700;">${fieldLabel}</label>
+            <input id="editPaymentVal" type="text" value="${window.Club19.escapeHtml(currentVal || '')}" style="padding:10px;border:1px solid #d1d5db;border-radius:10px;" />
+            <button type="button" id="savePaymentBtn" class="btn-coral-pill btn-full">Save Account</button>
+          </div>
+          `
+        );
+
+        document.getElementById('savePaymentBtn').onclick = async () => {
+          const val = document.getElementById('editPaymentVal').value.trim();
+          if (!val) return window.Club19.showToast('Enter a valid account value', 'error');
+          const body = { userId: u.id };
+          if (this.selectedWdMethod === 'BANK CARD') body.bankAccount = val;
+          else if (this.selectedWdMethod === 'UPI') body.upiId = val;
+          else body.usdtAddress = val;
+
+          try {
+            const data = await window.Club19.api('/api/user/payment-info', {
+              method: 'POST',
+              body: JSON.stringify(body)
+            });
+            window.Club19.setUser(data.user);
+            this.updateLinkedAccountDisplay();
+            window.Club19.closeModal();
+            window.Club19.showToast('Payout account updated', 'success');
+          } catch (err) {
+            window.Club19.showToast(err.message, 'error');
+          }
+        };
+      });
+
+      const wdInput = document.getElementById('wdAmountInput');
+      const updateRecv = () => {
+        const val = Math.max(0, Number(wdInput?.value || 0));
+        const recv = document.getElementById('wdReceivedAmount');
+        if (recv) recv.textContent = window.Club19.formatINR(val);
+      };
+
+      wdInput?.addEventListener('input', updateRecv);
+
+      document.querySelectorAll('#wdAmountChips .amt-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('#wdAmountChips .amt-chip').forEach((c) => c.classList.remove('active'));
+          chip.classList.add('active');
+          if (wdInput) wdInput.value = chip.dataset.amount;
+          updateRecv();
+        });
+      });
+
+      document.getElementById('wdAllBtn')?.addEventListener('click', () => {
+        const bal = Math.floor(Number(window.Club19.state.user?.balance || 0));
+        if (wdInput) wdInput.value = String(Math.min(50000, bal));
+        updateRecv();
+      });
+
+      document.getElementById('wdSubmitBtn')?.addEventListener('click', async () => {
+        const user = window.Club19.state.user;
+        if (!user) return;
+        const amount = Number(wdInput?.value || 0);
+        if (!Number.isFinite(amount) || amount < 110 || amount > 50000) {
+          return window.Club19.showToast('Withdrawal must be between ₹110 and ₹50,000', 'error');
+        }
+        if (amount > user.balance) {
+          return window.Club19.showToast('Insufficient wallet balance', 'error');
+        }
+
+        const btn = document.getElementById('wdSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Submitting...';
+        try {
+          const data = await window.Club19.api('/api/withdraw', {
             method: 'POST',
             body: JSON.stringify({
-              userId: window.Club19.state.user.id,
-              betId: this.betId,
-              multiplier: 0
+              userId: user.id,
+              amount,
+              method: this.selectedWdMethod,
+              accountLabel: document.getElementById('wdAccountMask')?.textContent
             })
-          }).catch(() => {});
+          });
+          window.Club19.setUser(data.user);
+          this.syncWalletView();
+          window.Club19.showToast(data.message || 'Withdrawal request submitted!', 'success');
+        } catch (err) {
+          window.Club19.showToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Withdraw';
         }
-        this.betId = null;
-        return;
+      });
+    },
+
+    bindHistoryViews() {
+      document.getElementById('depHistoryBtn')?.addEventListener('click', () => window.Club19.navigate('deposit-history'));
+      document.getElementById('wdHistoryBtn')?.addEventListener('click', () => window.Club19.navigate('withdraw-history'));
+      document.getElementById('wdAllHistoryBtn')?.addEventListener('click', () => window.Club19.navigate('withdraw-history'));
+
+      document.getElementById('featDepositHistory')?.addEventListener('click', () => window.Club19.navigate('deposit-history'));
+      document.getElementById('featWithdrawHistory')?.addEventListener('click', () => window.Club19.navigate('withdraw-history'));
+      document.getElementById('featTransaction')?.addEventListener('click', () => window.Club19.navigate('transactions'));
+      document.getElementById('featGameHistory')?.addEventListener('click', () => window.Club19.navigate('game-history'));
+
+      document.getElementById('depHistBackBtn')?.addEventListener('click', () => window.Club19.navigate('account'));
+      document.getElementById('wdHistBackBtn')?.addEventListener('click', () => window.Club19.navigate('account'));
+      document.getElementById('gameHistBackBtn')?.addEventListener('click', () => window.Club19.navigate('account'));
+      document.getElementById('txHistBackBtn')?.addEventListener('click', () => window.Club19.navigate('account'));
+
+      document.querySelectorAll('#depHistFilterTabs .hfilter-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('#depHistFilterTabs .hfilter-tab').forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          this.depHistFilter = tab.dataset.depfilter;
+          this.renderDepositHistoryLists();
+        });
+      });
+
+      document.querySelectorAll('#wdHistFilterTabs .hfilter-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('#wdHistFilterTabs .hfilter-tab').forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          this.wdHistFilter = tab.dataset.wdfilter;
+          this.renderWithdrawHistoryLists();
+        });
+      });
+
+      document.getElementById('wdHistStatusSelect')?.addEventListener('change', () => this.renderWithdrawHistoryLists());
+      document.getElementById('wdHistDateSelect')?.addEventListener('change', () => this.renderWithdrawHistoryLists());
+
+      document.addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('.copy-inline-btn[data-copy]');
+        if (copyBtn) {
+          navigator.clipboard?.writeText(copyBtn.dataset.copy).catch(() => {});
+          window.Club19.showToast('Copied to clipboard', 'success');
+        }
+      });
+    },
+
+    renderDepositCard(t) {
+      const isOk = /success|complete|approved/i.test(t.status);
+      const stCls = isOk ? 'status-ok' : /fail|reject/i.test(t.status) ? 'status-fail' : 'status-wait';
+      const orderNum = t.id || 'RC202612170001';
+      return `
+        <div class="record-card">
+          <div class="record-head">
+            <span class="record-badge">Deposit</span>
+            <span class="record-status ${stCls}">${window.Club19.escapeHtml(t.status)} ›</span>
+          </div>
+          <div class="record-grid-row"><span>Balance</span><strong class="amt-amber">${window.Club19.formatINR(t.amount)}</strong></div>
+          <div class="record-grid-row"><span>Type</span><strong>${window.Club19.escapeHtml(t.channel || 'UPI-QR')}</strong></div>
+          <div class="record-grid-row"><span>Time</span><strong>${window.Club19.escapeHtml(this.formatTs(t.createdAt))}</strong></div>
+          <div class="record-grid-row">
+            <span>Order number</span>
+            <span>
+              <strong>${window.Club19.escapeHtml(orderNum)}</strong>
+              <button type="button" class="copy-inline-btn" data-copy="${window.Club19.escapeHtml(orderNum)}" aria-label="Copy Order">📋</button>
+            </span>
+          </div>
+        </div>`;
+    },
+
+    renderWithdrawCard(t) {
+      const isOk = /complete|success/i.test(t.status);
+      const stCls = isOk ? 'status-ok' : /fail/i.test(t.status) ? 'status-fail' : 'status-wait';
+      const orderNum = t.id || 'WD20261130010220';
+      const utrRow = t.utr
+        ? `<div class="record-grid-row">
+            <span>UTR</span>
+            <span>
+              <strong>${window.Club19.escapeHtml(t.utr)}</strong>
+              <button type="button" class="copy-inline-btn" data-copy="${window.Club19.escapeHtml(t.utr)}" aria-label="Copy UTR">📋</button>
+            </span>
+          </div>`
+        : '';
+      return `
+        <div class="record-card">
+          <div class="record-head">
+            <span class="record-badge badge-withdraw">Withdraw</span>
+            <span class="record-status ${stCls}">${window.Club19.escapeHtml(t.status)}</span>
+          </div>
+          <div class="record-grid-row"><span>Balance</span><strong class="amt-amber">${window.Club19.formatINR(t.amount)}</strong></div>
+          <div class="record-grid-row"><span>Type</span><strong>${window.Club19.escapeHtml(t.channel || 'BANK CARD')}</strong></div>
+          <div class="record-grid-row"><span>Time</span><strong>${window.Club19.escapeHtml(this.formatTs(t.createdAt))}</strong></div>
+          <div class="record-grid-row">
+            <span>Order number</span>
+            <span>
+              <strong>${window.Club19.escapeHtml(orderNum)}</strong>
+              <button type="button" class="copy-inline-btn" data-copy="${window.Club19.escapeHtml(orderNum)}" aria-label="Copy Order">📋</button>
+            </span>
+          </div>
+          ${utrRow}
+          <div class="record-grid-row"><span>Remarks</span><strong>${window.Club19.escapeHtml(t.remarks || '-')}</strong></div>
+        </div>`;
+    },
+
+    renderDepositHistoryLists() {
+      const real = (window.Club19.state.user?.transactions || []).filter((t) => t.type === 'deposit');
+      const all = [...real, ...SAMPLE_DEPOSITS];
+
+      const inlineEl = document.getElementById('inlineDepositHistory');
+      if (inlineEl) {
+        inlineEl.innerHTML = all.slice(0, 3).map((t) => this.renderDepositCard(t)).join('');
       }
 
-      this.playGemSound(this.revealedIndices.size);
-      this.renderBoard(false);
-      this.updateReadouts();
-
-      const safeTotal = this.totalTiles - this.minesCount;
-      if (this.revealedIndices.size >= safeTotal) {
-        await this.cashOut();
+      const fullEl = document.getElementById('fullDepositHistoryList');
+      if (fullEl) {
+        const filtered = all.filter((t) =>
+          this.depHistFilter === 'all' ? true : String(t.channel || '').toUpperCase().includes(this.depHistFilter.toUpperCase())
+        );
+        fullEl.innerHTML = filtered.length
+          ? filtered.map((t) => this.renderDepositCard(t)).join('')
+          : '<div class="empty-no-data">No deposit records found.</div>';
       }
     },
 
-    async cashOut() {
-      const user = window.Club19.state.user;
-      if (!user || !this.activeRound || this.revealedIndices.size === 0) return;
+    renderWithdrawHistoryLists() {
+      const real = (window.Club19.state.user?.transactions || []).filter((t) => t.type === 'withdraw');
+      const all = [...real, ...SAMPLE_WITHDRAWS];
 
-      const rawMult = this.calcRawMultiplier(this.revealedIndices.size, this.minesCount);
-      const mult = Math.round(rawMult * 100) / 100;
-      const winAmount = Math.round(this.betAmount * rawMult * 100) / 100;
-
-      this.activeRound = false;
-      this.renderBoard(true);
-      this.updateReadouts();
-
-      try {
-        const data = await window.Club19.api('/api/game/win', {
-          method: 'POST',
-          body: JSON.stringify({
-            userId: user.id,
-            betId: this.betId,
-            game: 'mines',
-            mode: '25x',
-            betAmount: this.betAmount,
-            multiplier: mult,
-            winAmount
-          })
-        });
-        window.Club19.setUser(data.user);
-        this.betId = null;
-        this.playCashoutSound();
-        this.recordGameResult(true, `+${winAmount.toFixed(2)} INR`);
-        window.Club19.showToast(`Mines Win! +${window.Club19.formatINR(winAmount)}`, 'success');
-      } catch (err) {
-        window.Club19.showToast(err.message, 'error');
+      const inlineEl = document.getElementById('inlineWithdrawHistory');
+      if (inlineEl) {
+        inlineEl.innerHTML = all.slice(0, 4).map((t) => this.renderWithdrawCard(t)).join('');
       }
+
+      const fullEl = document.getElementById('fullWithdrawHistoryList');
+      if (fullEl) {
+        const statusFilter = document.getElementById('wdHistStatusSelect')?.value || 'all';
+        const dateFilter = document.getElementById('wdHistDateSelect')?.value || 'all';
+        const filtered = all.filter((t) => {
+          if (this.wdHistFilter !== 'all' && String(t.channel || '').toUpperCase() !== this.wdHistFilter) return false;
+          if (statusFilter !== 'all' && String(t.status || '').toLowerCase() !== statusFilter.toLowerCase()) return false;
+          if (dateFilter === 'today') {
+            const today = new Date().toISOString().slice(0, 10);
+            if (!String(t.createdAt || '').startsWith(today)) return false;
+          } else if (dateFilter !== 'all' && !String(t.createdAt || '').startsWith(dateFilter)) {
+            return false;
+          }
+          return true;
+        });
+        fullEl.innerHTML = filtered.length
+          ? filtered.map((t) => this.renderWithdrawCard(t)).join('')
+          : '<div class="empty-no-data">No matching withdrawal records.</div>';
+      }
+    },
+
+    renderGameHistoryView() {
+      const list = document.getElementById('fullGameHistoryList');
+      if (!list) return;
+      const bets = window.Club19.state.user?.bets || [];
+      list.innerHTML = bets.length
+        ? bets
+            .map((b) => {
+              const isWin = b.status === 'won';
+              const gName = b.game === 'mines' ? 'Mines 25X Grid' : b.mode === 'turbo' ? 'Aviator Turbo +500%' : 'Aviator Classic';
+              return `
+                <div class="record-card">
+                  <div class="record-head">
+                    <span class="record-badge badge-game">${window.Club19.escapeHtml(gName)}</span>
+                    <span class="record-status ${isWin ? 'status-ok' : 'status-fail'}">${isWin ? 'Won' : b.status === 'active' ? 'Active' : 'Lost'}</span>
+                  </div>
+                  <div class="record-grid-row"><span>Bet Amount</span><strong>${window.Club19.formatINR(b.betAmount)}</strong></div>
+                  <div class="record-grid-row"><span>Multiplier</span><strong>${Number(b.multiplier || 0).toFixed(2)}x</strong></div>
+                  <div class="record-grid-row"><span>Payout</span><strong class="${isWin ? 'amt-green' : ''}">${isWin ? `+${window.Club19.formatINR(b.winAmount)}` : '₹0.00'}</strong></div>
+                  <div class="record-grid-row"><span>Time</span><strong>${window.Club19.escapeHtml(this.formatTs(b.createdAt))}</strong></div>
+                </div>`;
+            })
+            .join('')
+        : '<div class="empty-no-data">No Aviator or Mines rounds played yet. Play a round from the Home lobby!</div>';
+    },
+
+    renderTransactionHistoryView() {
+      const list = document.getElementById('fullTransactionHistoryList');
+      if (!list) return;
+      const txs = window.Club19.state.user?.transactions || [];
+      list.innerHTML = txs.length
+        ? txs
+            .map((t) => {
+              const isOut = t.type === 'withdraw';
+              return `
+                <div class="record-card">
+                  <div class="record-head">
+                    <span class="record-badge ${isOut ? 'badge-withdraw' : ''}" style="text-transform:capitalize;">${window.Club19.escapeHtml(t.type)}</span>
+                    <span class="record-status status-ok">${window.Club19.escapeHtml(t.status)}</span>
+                  </div>
+                  <div class="record-grid-row"><span>Amount</span><strong class="${isOut ? 'amt-amber' : 'amt-green'}">${isOut ? '-' : '+'}${window.Club19.formatINR(t.amount)}</strong></div>
+                  <div class="record-grid-row"><span>Channel</span><strong>${window.Club19.escapeHtml(t.channel || '-')}</strong></div>
+                  <div class="record-grid-row"><span>Time</span><strong>${window.Club19.escapeHtml(this.formatTs(t.createdAt))}</strong></div>
+                </div>`;
+            })
+            .join('')
+        : '<div class="empty-no-data">No transactions recorded yet.</div>';
+    },
+
+    openGameHistoryModal() {
+      const bets = window.Club19.state.user?.bets || [];
+      const html = bets.length
+        ? `<div class="history-list">${bets
+            .map((b) => {
+              const isWin = b.status === 'won';
+              const gName = b.game === 'mines' ? 'Mines 25X' : b.mode === 'turbo' ? 'Aviator Turbo' : 'Aviator';
+              return `
+                <div class="history-item">
+                  <div>
+                    <div style="font-weight:700;">${window.Club19.escapeHtml(gName)}</div>
+                    <div style="font-size:11px;color:#6b7280;">Bet ${window.Club19.formatINR(b.betAmount)} • ${new Date(b.createdAt).toLocaleTimeString()}</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <strong style="color:${isWin ? '#16a34a' : '#ef4444'};">
+                      ${isWin ? `+${window.Club19.formatINR(b.winAmount)} (${Number(b.multiplier).toFixed(2)}x)` : b.status === 'active' ? 'Active' : 'Lost'}
+                    </strong>
+                  </div>
+                </div>`;
+            })
+            .join('')}</div>`
+        : '<p style="text-align:center;color:#6b7280;padding:18px 0;">No Aviator or Mines rounds played yet.</p>';
+      window.Club19.openModal('🎮 My Game History', html);
     }
   };
 
-  window.MinesGame = MinesGame;
+  window.WalletModule = WalletModule;
 })();
