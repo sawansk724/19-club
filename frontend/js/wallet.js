@@ -60,8 +60,9 @@
       const rawAmt = Number(amtInput?.value || 0);
       const validAmt = Number.isFinite(rawAmt) && rawAmt >= 100 ? rawAmt : 100;
 
+      // Deposit screen par UPI ID hide rakho (next popup me dikhega)
       const upiEl = document.getElementById('depositUpiDisplay');
-      if (upiEl) upiEl.textContent = UPI_PAYEE_ID;
+      if (upiEl) upiEl.textContent = 'Hidden until checkout';
 
       const sticky = document.getElementById('depStickyMethod');
       if (sticky) sticky.textContent = `${this.selectedChannel} (₹${validAmt})`;
@@ -139,6 +140,11 @@
       utrInput?.addEventListener('input', () => {
         utrInput.value = utrInput.value.replace(/\D/g, '').slice(0, 12);
         this.updateCheckoutSubmitState();
+      });
+
+      document.getElementById('checkoutCopyUpiBtn')?.addEventListener('click', () => {
+        navigator.clipboard?.writeText(UPI_PAYEE_ID).catch(() => {});
+        window.Club19.showToast('UPI copied', 'success');
       });
 
       document.getElementById('checkoutPasteUtrBtn')?.addEventListener('click', async () => {
@@ -242,11 +248,6 @@
           this.selectedChannel = 'UPI-QR';
           this.syncDepositUpiBox();
         });
-      });
-
-      document.getElementById('copyDepositUpiBtn')?.addEventListener('click', () => {
-        navigator.clipboard?.writeText(UPI_PAYEE_ID).catch(() => {});
-        window.Club19.showToast('UPI ID copied (oxycore@ibl)', 'success');
       });
 
       const amtInput = document.getElementById('depAmountInput');
