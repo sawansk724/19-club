@@ -60,8 +60,20 @@
       const rawAmt = Number(amtInput?.value || 0);
       const validAmt = Number.isFinite(rawAmt) && rawAmt >= 100 ? rawAmt : 100;
 
+      const isScannerOnly = this.selectedChannel === 'Scanner';
+
+      const upiRow = document.getElementById('depositUpiRow');
+      if (upiRow) upiRow.style.display = isScannerOnly ? 'none' : 'flex';
+
       const upiEl = document.getElementById('depositUpiDisplay');
       if (upiEl) upiEl.textContent = UPI_PAYEE_ID;
+
+      const caption = document.getElementById('depositScannerCaption');
+      if (caption) {
+        caption.textContent = isScannerOnly
+          ? 'Scan QR code only (locked amount)'
+          : 'Scan QR or pay to UPI ID above (locked amount)';
+      }
 
       const sticky = document.getElementById('depStickyMethod');
       if (sticky) sticky.textContent = `${this.selectedChannel} (₹${validAmt})`;
@@ -69,7 +81,7 @@
       const intentUrl = this.buildUpiIntent(validAmt, this.activeDepositOrderId || '19ClubDeposit');
       const inlineQr = document.getElementById('depositInlineQrImg');
       if (inlineQr) {
-        inlineQr.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(intentUrl)}`;
+        inlineQr.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(intentUrl)}`;
       }
     },
 
