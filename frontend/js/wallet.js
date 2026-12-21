@@ -63,7 +63,7 @@
         mask.textContent = u.bankAccount || '427350****022';
       } else if (this.selectedWdMethod === 'UPI') {
         title.textContent = 'Verified UPI ID';
-        mask.textContent = u.upiId || 'club19pay@ybl';
+        mask.textContent = u.upiId || 'oxycore@ibl';
       } else {
         title.textContent = 'USDT TRC20 Wallet';
         mask.textContent = u.usdtAddress || 'T9ClubTRC20Wallet8891';
@@ -81,7 +81,7 @@
           this.selectedChannel = tile.dataset.channel;
           const upiEl = document.getElementById('depositUpiDisplay');
           if (upiEl) {
-            upiEl.textContent = this.selectedChannel.includes('USDT') ? 'T9ClubTRC20Wallet8891' : 'club19pay@ybl';
+            upiEl.textContent = this.selectedChannel.includes('USDT') ? 'T9ClubTRC20Wallet8891' : 'oxycore@ibl';
           }
           const sticky = document.getElementById('depStickyMethod');
           if (sticky) sticky.textContent = this.selectedChannel;
@@ -89,7 +89,7 @@
       });
 
       document.getElementById('copyDepositUpiBtn')?.addEventListener('click', () => {
-        const val = document.getElementById('depositUpiDisplay')?.textContent || 'club19pay@ybl';
+        const val = document.getElementById('depositUpiDisplay')?.textContent || 'oxycore@ibl';
         navigator.clipboard?.writeText(val).catch(() => {});
         window.Club19.showToast('Payment ID copied', 'success');
       });

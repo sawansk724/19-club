@@ -14,6 +14,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'change_this_secret';
 const DEV_MONITOR_KEY = String(process.env.DEV_MONITOR_KEY || '').trim();
+const UPI_WEBHOOK_SECRET = String(process.env.UPI_WEBHOOK_SECRET || '').trim();
 
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
   console.error('[Server] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in backend/.env');
@@ -43,6 +44,38 @@ const walletLimiter = rateLimit({
   max: 20,
   message: { error: 'Too many wallet requests, slow down.' }
 });
+
+function timingSafeEqualStr(a, b) {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+async function getActivePaymentSettings() {
+  const { data, error } = await supabase
+    .from('payment_settings')
+    .select('upi_id, payee_name, fee_rate, is_active')
+    .eq('id', 1)
+    .maybeSingle();
+
+  if (!error && data) {
+    return {
+      upi_id: String(data.upi_id || '').trim(),
+      payee_name: String(data.payee_name || '19 Club').trim(),
+      fee_rate: Number.isFinite(Number(data.fee_rate)) ? Number(data.fee_rate) : 0.02,
+      is_active: data.is_active !== false
+    };
+  }
+
+  return {
+    upi_id: String(process.env.UPI_ID || '').trim(),
+    payee_name: String(process.env.UPI_PAYEE_NAME || '19 Club').trim(),
+    fee_rate: Number.isFinite(Number(process.env.DEPOSIT_FEE_RATE)) ? Number(process.env.DEPOSIT_FEE_RATE) : 0.02,
+    is_active: true
+  };
+}
 
 function normalizePhone(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
@@ -323,6 +356,41 @@ app.get('/api/me', requireAuth, async (req, res) => {
   }
 });
 
+// --- Dynamic Deposit Quote (1-Click Account Switch + Fee Breakdown) ---
+app.get('/api/deposits/quote', requireAuth, async (req, res) => {
+  try {
+    const amount = Number(req.query.amount);
+    if (!Number.isFinite(amount) || amount < 10 || amount > 100000) {
+      return res.status(400).json({ error: 'Amount must be between 10 and 100000' });
+    }
+
+    const settings = await getActivePaymentSettings();
+    if (!settings.is_active || !settings.upi_id) {
+      return res.status(503).json({ error: 'Deposits temporarily paused' });
+    }
+
+    const feeRate = settings.fee_rate;
+    const credit = Number(amount.toFixed(2));
+    const fee = Number((credit * feeRate).toFixed(2));
+    const totalToPay = Number((credit + fee).toFixed(2));
+    const upiUri = `upi://pay?pa=${encodeURIComponent(settings.upi_id)}&pn=${encodeURIComponent(settings.payee_name)}&am=${encodeURIComponent(totalToPay.toFixed(2))}&cu=INR`;
+
+    return res.json({
+      credit,
+      fee,
+      totalToPay,
+      feeRate,
+      upiId: settings.upi_id,
+      payeeName: settings.payee_name,
+      upiUri,
+      expiresInSeconds: 900
+    });
+  } catch (err) {
+    console.error('[Wallet] Quote error:', err.message || err);
+    return res.status(500).json({ error: 'Failed to calculate deposit quote' });
+  }
+});
+
 async function handleDepositCreate(req, res) {
   try {
     const amount = Number(req.body.amount);
@@ -364,6 +432,81 @@ async function handleDepositCreate(req, res) {
 
 app.post('/api/deposit', requireAuth, walletLimiter, handleDepositCreate);
 app.post('/api/deposits', requireAuth, walletLimiter, handleDepositCreate);
+
+// --- 0% Fee Automatic Credit Webhook (Phone SMS/Notification Bridge) ---
+app.post('/api/webhooks/upi-credit', async (req, res) => {
+  try {
+    const incomingSecret = req.get('x-webhook-secret') || '';
+    if (!timingSafeEqualStr(incomingSecret, UPI_WEBHOOK_SECRET)) {
+      return res.status(401).json({ error: 'Unauthorized webhook' });
+    }
+
+    const utr = String(req.body?.utr || '').replace(/\s+/g, '');
+    const paidAmount = Number(req.body?.amount);
+
+    if (!/^\d{12}$/.test(utr) || !Number.isFinite(paidAmount) || paidAmount <= 0) {
+      return res.status(400).json({ error: 'Invalid UTR or paid amount' });
+    }
+
+    const { data: dep, error: findErr } = await supabase
+      .from('deposits')
+      .select('id, user_id, amount, status, utr')
+      .eq('utr', utr)
+      .maybeSingle();
+
+    if (findErr) throw findErr;
+    if (!dep) {
+      return res.status(404).json({ error: 'Matching deposit not found' });
+    }
+
+    if (dep.status === 'approved') {
+      return res.status(200).json({ ok: true, already_approved: true, depositId: dep.id });
+    }
+
+    if (dep.status === 'rejected') {
+      return res.status(409).json({ error: 'Deposit already rejected' });
+    }
+
+    const settings = await getActivePaymentSettings();
+    const expectedBase = Number(dep.amount);
+    const expectedWithFee = Number((expectedBase + Number((expectedBase * settings.fee_rate).toFixed(2))).toFixed(2));
+    const amountMatches =
+      Math.abs(expectedBase - paidAmount) <= 0.01 ||
+      Math.abs(expectedWithFee - paidAmount) <= 0.01;
+
+    if (!amountMatches) {
+      await supabase
+        .from('deposits')
+        .update({ status: 'flagged' })
+        .eq('id', dep.id)
+        .eq('status', 'pending');
+
+      return res.status(409).json({
+        error: 'Amount mismatch; marked as flagged',
+        expectedBase,
+        expectedWithFee,
+        paidAmount
+      });
+    }
+
+    const { data: rpcResult, error: rpcErr } = await supabase.rpc('approve_deposit_tx', {
+      p_deposit_id: dep.id,
+      p_admin_id: null
+    });
+
+    if (rpcErr) throw rpcErr;
+
+    return res.status(200).json({
+      ok: true,
+      credited: true,
+      depositId: dep.id,
+      result: Array.isArray(rpcResult) ? rpcResult[0] : rpcResult
+    });
+  } catch (err) {
+    console.error('[Webhook] UPI auto-credit error:', err.message || err);
+    return res.status(500).json({ error: 'Webhook processing failed' });
+  }
+});
 
 app.post('/api/withdrawals', requireAuth, walletLimiter, async (req, res) => {
   try {
@@ -431,6 +574,52 @@ app.put('/api/admin/settings', requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('[Admin] Settings update error:', err.message || err);
     res.status(500).json({ error: 'Failed to update settings' });
+  }
+});
+
+// --- Admin: 1-Click Payment Account Switch (payment_settings) ---
+app.get('/api/admin/payment-settings', requireAdmin, async (_req, res) => {
+  try {
+    const settings = await getActivePaymentSettings();
+    return res.json({ settings });
+  } catch (err) {
+    console.error('[Admin] Fetch payment settings error:', err.message || err);
+    return res.status(500).json({ error: 'Failed to fetch payment settings' });
+  }
+});
+
+app.post('/api/admin/payment-settings', requireAdmin, async (req, res) => {
+  try {
+    const upi_id = String(req.body?.upi_id || '').trim();
+    const payee_name = String(req.body?.payee_name || '19 Club').trim();
+    const fee_rate = Number(req.body?.fee_rate ?? 0.02);
+    const is_active = req.body?.is_active !== false;
+
+    if (!upi_id || !upi_id.includes('@')) {
+      return res.status(400).json({ error: 'Valid UPI ID required (e.g. name@bank)' });
+    }
+    if (!Number.isFinite(fee_rate) || fee_rate < 0 || fee_rate > 0.15) {
+      return res.status(400).json({ error: 'Fee rate must be between 0 and 0.15' });
+    }
+
+    const { data, error } = await supabase
+      .from('payment_settings')
+      .upsert({
+        id: 1,
+        upi_id,
+        payee_name,
+        fee_rate,
+        is_active,
+        updated_at: new Date().toISOString()
+      })
+      .select('upi_id, payee_name, fee_rate, is_active, updated_at')
+      .single();
+
+    if (error) throw error;
+    return res.json({ ok: true, message: 'Payment account updated', settings: data });
+  } catch (err) {
+    console.error('[Admin] Update payment settings error:', err.message || err);
+    return res.status(500).json({ error: 'Failed to update payment settings' });
   }
 });
 
