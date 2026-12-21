@@ -762,15 +762,11 @@
         <div class="white-card">
           <div class="channel-assigned-row">
             <span class="card-heading">💎 Deposit channel</span>
-            <span class="smart-pick-label">UPI Auto <span class="assigned-pill">✓ Locked Amount</span></span>
+            <span class="smart-pick-label">UPI Auto <span class="assigned-pill">✓ Auto-assigned</span></span>
           </div>
           <div class="upi-copy-row">
             <span>Pay ID: <strong id="depositUpiDisplay">oxycore@ibl</strong></span>
             <button type="button" id="copyDepositUpiBtn" class="copy-pill-btn">Copy</button>
-          </div>
-          <div style="text-align:center; margin-top:12px;">
-            <img id="depositQrImage" alt="Scan UPI QR" style="display:block; margin:0 auto 10px; width:180px; height:180px; border-radius:12px; border:1px solid #e5e7eb; padding:6px; background:#fff;" />
-            <a id="upiPayIntentLink" href="upi://pay?pa=oxycore@ibl&pn=19+Club&am=100.00&cu=INR&tn=19ClubDeposit" class="btn-coral-pill btn-full" style="display:block; text-align:center; text-decoration:none;">Pay Exact Amount via UPI App</a>
           </div>
         </div>
 
@@ -791,10 +787,6 @@
             <span class="rupee-prefix">₹</span>
             <input id="depAmountInput" type="number" min="100" step="1" value="100" placeholder="100.00 - ₹50,000.00" />
             <button type="button" id="depClearBtn" class="clear-input-btn" aria-label="Clear amount">×</button>
-          </div>
-
-          <div class="utr-input-box">
-            <input id="depUtrInput" type="text" placeholder="Optional 12-digit UTR / Reference number" />
           </div>
         </div>
 
@@ -1801,6 +1793,42 @@
     <div id="routeSpinnerOverlay" class="route-spinner-overlay hidden">
       <div class="club-spinner-ring">
         <span class="club-spinner-mark">19°</span>
+      </div>
+    </div>
+
+    <!-- ==================== UPI CHECKOUT MODAL ==================== -->
+    <div id="upiCheckoutModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+      <div class="generic-modal-card" style="max-width:420px;width:94%;">
+        <div class="generic-modal-header" style="background:#f95959;color:#fff;">
+          <h3 id="checkoutAmountTitle" style="color:#fff;margin:0;">₹100.00</h3>
+          <span id="checkoutTimerText" style="background:#fff;color:#f95959;padding:3px 10px;border-radius:999px;font-weight:800;font-size:12px;">15:00</span>
+        </div>
+        <div class="generic-modal-body" style="display:flex;flex-direction:column;gap:12px;">
+          <div style="font-size:12px;font-weight:700;color:#374151;">Choose a payment method to pay</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <a id="checkoutPaytmBtn" href="#" style="padding:10px;border:1px solid #e5e7eb;border-radius:10px;text-align:center;text-decoration:none;font-weight:700;color:#0f172a;background:#f8fafc;">Paytm / UPI</a>
+            <a id="checkoutPhonePeBtn" href="#" style="padding:10px;border:1px solid #e5e7eb;border-radius:10px;text-align:center;text-decoration:none;font-weight:700;color:#0f172a;background:#f8fafc;">PhonePe / GPay</a>
+          </div>
+
+          <div style="text-align:center;border:1px solid #e5e7eb;border-radius:12px;padding:12px;background:#fff;">
+            <div style="font-size:12px;font-weight:700;margin-bottom:8px;">Use Mobile Scan code to pay</div>
+            <img id="checkoutQrImg" alt="UPI QR Code" style="width:180px;height:180px;margin:0 auto 8px;display:block;border-radius:8px;" />
+            <div style="font-size:12px;color:#4b5563;">Pay ID: <strong id="checkoutUpiId">oxycore@ibl</strong></div>
+          </div>
+
+          <div>
+            <label for="checkoutUtrInput" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;">Input UTR / Paste UTR</label>
+            <div style="display:flex;gap:8px;">
+              <input id="checkoutUtrInput" type="text" inputmode="numeric" maxlength="12" placeholder="Input 12 digits here" style="flex:1;padding:10px;border:1px solid #d1d5db;border-radius:10px;" />
+              <button type="button" id="checkoutPasteUtrBtn" class="copy-pill-btn">Paste</button>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:4px;">
+            <button type="button" id="checkoutCancelBtn" class="btn-outline-coral" style="flex:1;">Cancel</button>
+            <button type="button" id="checkoutSubmitUtrBtn" class="btn-coral-pill" style="flex:1.4;" disabled>Submit (UTR not entered)</button>
+          </div>
+        </div>
       </div>
     </div>
 

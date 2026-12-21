@@ -22,9 +22,13 @@
     depHistFilter: 'all',
     wdHistFilter: 'all',
     activeDepositOrderId: '',
+    activeDepositAmount: 100,
+    checkoutTimerId: null,
+    checkoutRemainingSec: 900,
 
     init() {
       this.bindDeposit();
+      this.bindCheckoutModal();
       this.bindWithdraw();
       this.bindHistoryViews();
       this.syncDepositUpiBox();
@@ -38,7 +42,7 @@
       return d.toISOString().replace('T', ' ').slice(0, 19);
     },
 
-    buildUpiIntent(amount, note = 'Deposit') {
+    buildUpiIntent(amount, note = '19ClubDeposit') {
       const amt = Number(amount || 0);
       const safeAmt = Number.isFinite(amt) && amt >= 100 ? amt.toFixed(2) : '100.00';
       const params = new URLSearchParams({
@@ -46,7 +50,7 @@
         pn: UPI_PAYEE_NAME,
         am: safeAmt,
         cu: 'INR',
-        tn: String(note || 'Deposit').slice(0, 40)
+        tn: String(note || '19ClubDeposit').slice(0, 40)
       });
       return `upi://pay?${params.toString()}`;
     },
@@ -61,15 +65,131 @@
 
       const sticky = document.getElementById('depStickyMethod');
       if (sticky) sticky.textContent = `${this.selectedChannel} (₹${validAmt})`;
+    },
 
-      const intentUrl = this.buildUpiIntent(validAmt, this.activeDepositOrderId || '19ClubDeposit');
-      const upiLinkEl = document.getElementById('upiPayIntentLink');
-      if (upiLinkEl) upiLinkEl.setAttribute('href', intentUrl);
+    openCheckoutModal(amount, orderId = '') {
+      this.activeDepositAmount = Number(amount || 100);
+      this.activeDepositOrderId = orderId || `RC${Date.now()}`;
 
-      const qrImg = document.getElementById('depositQrImage');
-      if (qrImg) {
-        qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(intentUrl)}`;
+      const intentUrl = this.buildUpiIntent(this.activeDepositAmount, this.activeDepositOrderId);
+      const titleEl = document.getElementById('checkoutAmountTitle');
+      if (titleEl) titleEl.textContent = `₹${this.activeDepositAmount.toFixed(2)}`;
+
+      const upiEl = document.getElementById('checkoutUpiId');
+      if (upiEl) upiEl.textContent = UPI_PAYEE_ID;
+
+      const qrEl = document.getElementById('checkoutQrImg');
+      if (qrEl) {
+        qrEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(intentUrl)}`;
       }
+
+      const paytmBtn = document.getElementById('checkoutPaytmBtn');
+      const phonePeBtn = document.getElementById('checkoutPhonePeBtn');
+      if (paytmBtn) paytmBtn.setAttribute('href', intentUrl);
+      if (phonePeBtn) phonePeBtn.setAttribute('href', intentUrl);
+
+      const utrInput = document.getElementById('checkoutUtrInput');
+      if (utrInput) utrInput.value = '';
+      this.updateCheckoutSubmitState();
+
+      this.startCheckoutTimer(900);
+      document.getElementById('upiCheckoutModal')?.classList.remove('hidden');
+    },
+
+    closeCheckoutModal() {
+      if (this.checkoutTimerId) {
+        clearInterval(this.checkoutTimerId);
+        this.checkoutTimerId = null;
+      }
+      document.getElementById('upiCheckoutModal')?.classList.add('hidden');
+    },
+
+    startCheckoutTimer(seconds = 900) {
+      this.checkoutRemainingSec = seconds;
+      const timerEl = document.getElementById('checkoutTimerText');
+      const renderTime = () => {
+        const mins = String(Math.floor(this.checkoutRemainingSec / 60)).padStart(2, '0');
+        const secs = String(this.checkoutRemainingSec % 60).padStart(2, '0');
+        if (timerEl) timerEl.textContent = `${mins}:${secs}`;
+      };
+      renderTime();
+
+      if (this.checkoutTimerId) clearInterval(this.checkoutTimerId);
+      this.checkoutTimerId = setInterval(() => {
+        this.checkoutRemainingSec -= 1;
+        renderTime();
+        if (this.checkoutRemainingSec <= 0) {
+          this.closeCheckoutModal();
+          window.Club19.showToast('Deposit timer expired. Please create a new order.', 'error');
+        }
+      }, 1000);
+    },
+
+    updateCheckoutSubmitState() {
+      const utr = (document.getElementById('checkoutUtrInput')?.value || '').replace(/\D/g, '');
+      const btn = document.getElementById('checkoutSubmitUtrBtn');
+      if (!btn) return;
+      const valid = utr.length === 12;
+      btn.disabled = !valid;
+      btn.textContent = valid ? 'Submit UTR' : 'Submit (UTR not entered)';
+    },
+
+    bindCheckoutModal() {
+      const utrInput = document.getElementById('checkoutUtrInput');
+      utrInput?.addEventListener('input', () => {
+        utrInput.value = utrInput.value.replace(/\D/g, '').slice(0, 12);
+        this.updateCheckoutSubmitState();
+      });
+
+      document.getElementById('checkoutPasteUtrBtn')?.addEventListener('click', async () => {
+        try {
+          const text = (await navigator.clipboard.readText()) || '';
+          const digits = text.replace(/\D/g, '').slice(0, 12);
+          if (utrInput) utrInput.value = digits;
+          this.updateCheckoutSubmitState();
+          window.Club19.showToast(
+            digits.length === 12 ? 'UTR pasted' : 'Clipboard me 12-digit UTR nahi mila',
+            digits.length === 12 ? 'success' : 'error'
+          );
+        } catch {
+          window.Club19.showToast('Clipboard permission denied', 'error');
+        }
+      });
+
+      document.getElementById('checkoutCancelBtn')?.addEventListener('click', () => {
+        this.closeCheckoutModal();
+      });
+
+      document.getElementById('checkoutSubmitUtrBtn')?.addEventListener('click', async () => {
+        const user = window.Club19.state.user;
+        const utr = (utrInput?.value || '').replace(/\D/g, '');
+        if (!user || utr.length !== 12) return;
+
+        const btn = document.getElementById('checkoutSubmitUtrBtn');
+        btn.disabled = true;
+        btn.textContent = 'Verifying...';
+
+        try {
+          const data = await window.Club19.api('/api/deposit', {
+            method: 'POST',
+            body: JSON.stringify({
+              userId: user.id,
+              orderId: this.activeDepositOrderId,
+              amount: this.activeDepositAmount,
+              channel: 'UPI-QR',
+              upiId: UPI_PAYEE_ID,
+              utr
+            })
+          });
+          if (data.user) window.Club19.setUser(data.user);
+          this.renderDepositHistoryLists();
+          this.closeCheckoutModal();
+          window.Club19.showToast(data.message || 'UTR submitted. Waiting for credit confirmation.', 'success');
+        } catch (err) {
+          window.Club19.showToast(err.message, 'error');
+          this.updateCheckoutSubmitState();
+        }
+      });
     },
 
     syncWalletView() {
@@ -141,7 +261,7 @@
           chip.classList.add('active');
           if (amtInput) {
             amtInput.value = chip.dataset.amount;
-            amtInput.readOnly = true; // Preset amount lock
+            amtInput.readOnly = true;
           }
           this.activeDepositOrderId = '';
           this.updateDepositButtonState();
@@ -162,7 +282,6 @@
         const user = window.Club19.state.user;
         if (!user) return;
         const amount = Number(amtInput?.value || 0);
-        const utr = document.getElementById('depUtrInput')?.value.trim() || '';
 
         if (!Number.isFinite(amount) || amount < 100) {
           return window.Club19.showToast('Minimum deposit amount is ₹100', 'error');
@@ -170,39 +289,22 @@
 
         const btn = document.getElementById('depSubmitBtn');
         btn.disabled = true;
-        btn.textContent = 'Processing...';
+        btn.textContent = 'Loading...';
+
         try {
-          const data = await window.Club19.api('/api/deposit', {
-            method: 'POST',
-            body: JSON.stringify({
-              userId: user.id,
-              amount,
-              channel: 'UPI-QR',
-              upiId: UPI_PAYEE_ID,
-              utr
-            })
-          });
-
-          this.activeDepositOrderId = data.orderId || data.deposit?.id || '';
-          this.syncDepositUpiBox();
-
-          if (data.user) window.Club19.setUser(data.user);
-          this.renderDepositHistoryLists();
-
-          const intentUrl = this.buildUpiIntent(amount, this.activeDepositOrderId || '19ClubDeposit');
-          window.Club19.showToast(
-            data.message || `Order created for ₹${amount}. Pay exact ₹${amount} to ${UPI_PAYEE_ID}.`,
-            'success'
-          );
-
-          // Mobile par locked UPI intent open karne ke liye (agar button nahi hai toh fallback)
-          if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && !utr) {
-            window.location.href = intentUrl;
+          let orderId = '';
+          if (window.Club19?.api) {
+            try {
+              const orderRes = await window.Club19.api('/api/deposit/init', {
+                method: 'POST',
+                body: JSON.stringify({ userId: user.id, amount, channel: 'UPI-QR', upiId: UPI_PAYEE_ID })
+              });
+              orderId = orderRes?.orderId || orderRes?.deposit?.id || '';
+            } catch {
+              // Agar /api/deposit/init endpoint nahi hai toh UTR submit par /api/deposit call hoga
+            }
           }
-
-          if (document.getElementById('depUtrInput')) document.getElementById('depUtrInput').value = '';
-        } catch (err) {
-          window.Club19.showToast(err.message, 'error');
+          this.openCheckoutModal(amount, orderId);
         } finally {
           btn.disabled = false;
           btn.textContent = 'Deposit';
