@@ -845,29 +845,18 @@
           <div class="wcard-mask-row">•••• •••• •••• ••••</div>
         </div>
 
-        <div class="arpay-strip">
-          <span class="arpay-badge">A</span>
-          <div>
-            <div style="font-weight:800;color:#111827;">ARPay</div>
-            <div style="font-size:11px;color:#6b7280;">Supports UPI for fast payment</div>
-          </div>
-        </div>
-
-        <div class="wd-method-grid" id="wdMethodGrid">
+        <div class="wd-method-grid" id="wdMethodGrid" style="grid-template-columns:1fr 1fr;gap:10px;">
           <button type="button" class="wd-method-btn active" data-method="BANK CARD">
             <span>🏦</span><span>BANK CARD</span>
           </button>
           <button type="button" class="wd-method-btn" data-method="UPI">
             <span>📱</span><span>UPI</span>
           </button>
-          <button type="button" class="wd-method-btn" data-method="USDT">
-            <span>₮</span><span>USDT</span>
-          </button>
         </div>
 
         <div class="linked-bank-row" id="linkedAccountRow">
           <div class="bank-left">
-            <span class="bank-ico">🏛️</span>
+            <span class="bank-ico" id="wdAccountIcon">🏛️</span>
             <div>
               <div class="bank-name" id="wdAccountTitle">State Bank of India</div>
               <div class="bank-num" id="wdAccountMask">427350****022</div>
@@ -877,7 +866,7 @@
         </div>
 
         <button type="button" id="howToWithdrawBtn" class="how-to-wd-link">
-          <span>ⓘ How to withdraw</span>
+          <span id="wdHowToLabel">ⓘ How to withdraw</span>
           <span>›</span>
         </button>
 
@@ -929,6 +918,143 @@
         </div>
       </div>
     </section>
+
+    <!-- ==================== BANK ACCOUNT LIST VIEW ==================== -->
+    <section id="view-bank-accounts" class="view hidden">
+      <header class="subpage-header">
+        <button class="sub-back-btn" id="bankAccBackBtn">‹</button>
+        <h1>Bank account</h1>
+        <span class="header-spacer"></span>
+      </header>
+      <div class="subpage-scroll">
+        <div id="savedBankAccountsList" class="record-cards-stack" style="margin-bottom:12px;"></div>
+        <button type="button" id="openAddBankBtn" class="white-card" style="width:100%;border:1.5px dashed #cbd5e1;text-align:center;padding:24px 12px;cursor:pointer;">
+          <div style="font-size:28px;color:#94a3b8;line-height:1;margin-bottom:6px;">＋</div>
+          <div style="font-size:13px;color:#64748b;font-weight:700;">Add a bank account number</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== ADD BANK ACCOUNT VIEW ==================== -->
+    <section id="view-add-bank" class="view hidden">
+      <header class="subpage-header">
+        <button class="sub-back-btn" id="addBankBackBtn">‹</button>
+        <h1>Add a bank account number</h1>
+        <span class="header-spacer"></span>
+      </header>
+      <div class="subpage-scroll">
+        <div style="background:#fff1f2;color:#f43f5e;font-size:12px;font-weight:700;padding:10px 12px;border-radius:10px;margin-bottom:12px;">
+          ⓘ To ensure the safety of your funds, please bind your bank account
+        </div>
+
+        <div class="white-card" style="display:flex;flex-direction:column;gap:12px;">
+          <div>
+            <div class="field-label">🏛️ Choose a bank</div>
+            <button type="button" id="openBankPickerBtn" style="width:100%;display:flex;align-items:center;justify-content:space-between;background:#f95959;color:#fff;border:none;border-radius:10px;padding:12px 14px;font-weight:700;cursor:pointer;">
+              <span id="selectedBankName">Please select a bank</span>
+              <span>›</span>
+            </button>
+          </div>
+          <div>
+            <div class="field-label">👤 Full recipient's name</div>
+            <div class="text-input-group">
+              <input id="bankHolderInput" type="text" placeholder="Please enter the recipient's name" />
+            </div>
+          </div>
+          <div>
+            <div class="field-label">💳 Bank account number</div>
+            <div class="text-input-group">
+              <input id="bankNumberInput" type="tel" inputmode="numeric" placeholder="Please enter your bank account number" />
+            </div>
+          </div>
+          <div>
+            <div class="field-label">📱 Phone number</div>
+            <div class="text-input-group">
+              <input id="bankPhoneInput" type="tel" inputmode="numeric" maxlength="15" placeholder="Please enter your phone number" />
+            </div>
+          </div>
+          <div>
+            <div class="field-label">🔑 IFSC code</div>
+            <div class="text-input-group">
+              <input id="bankIfscInput" type="text" maxlength="15" placeholder="Please enter IFSC code" style="text-transform:uppercase;" />
+            </div>
+          </div>
+          <button type="button" id="saveBankAccountBtn" class="btn-coral-pill btn-full">Save</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== UPI PAYMENT METHOD LIST VIEW ==================== -->
+    <section id="view-upi-methods" class="view hidden">
+      <header class="subpage-header">
+        <button class="sub-back-btn" id="upiMethodsBackBtn">‹</button>
+        <h1>Payment Method</h1>
+        <span class="header-spacer"></span>
+      </header>
+      <div class="subpage-scroll" style="padding-bottom:84px;">
+        <div id="savedUpiMethodsList" class="record-cards-stack"></div>
+      </div>
+      <div style="position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:10px 14px;background:#fff;border-top:1px solid #e5e7eb;z-index:20;">
+        <button type="button" id="openAddUpiBtn" class="btn-coral-pill btn-full">Add payment method</button>
+      </div>
+    </section>
+
+    <!-- ==================== ADD UPI INFORMATION VIEW ==================== -->
+    <section id="view-add-upi" class="view hidden">
+      <header class="subpage-header">
+        <button class="sub-back-btn" id="addUpiBackBtn">‹</button>
+        <h1>Payment Method</h1>
+        <span class="header-spacer"></span>
+      </header>
+      <div class="subpage-scroll">
+        <div class="white-card" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card-heading">UPI • Information UPI</div>
+          <div>
+            <div class="field-label">UPI Name</div>
+            <div class="text-input-group">
+              <input id="upiNameInput" type="text" placeholder="Please enter UPI holder name" />
+            </div>
+          </div>
+          <div>
+            <div class="field-label">Phone Number</div>
+            <div class="text-input-group">
+              <input id="upiPhoneInput" type="tel" inputmode="numeric" maxlength="15" placeholder="Please enter the phone number" />
+            </div>
+            <div style="font-size:11px;color:#ef4444;margin-top:4px;">For the security of your account, please fill in your real mobile phone number.</div>
+          </div>
+          <div>
+            <div class="field-label">UPI ID</div>
+            <div class="text-input-group">
+              <input id="upiIdInput" type="text" placeholder="Please enter your UPI ID" />
+            </div>
+          </div>
+          <div>
+            <div class="field-label">Confirm UPI ID</div>
+            <div class="text-input-group">
+              <input id="upiIdConfirmInput" type="text" placeholder="Please enter your UPI ID" />
+            </div>
+          </div>
+          <div style="font-size:11px;color:#ef4444;line-height:1.4;">
+            <strong>Security Notice:</strong> For your safety, please avoid using your phone number as your UPI ID. Do not share OTPs or make payments to unsolicited contacts.
+          </div>
+          <button type="button" id="saveUpiMethodBtn" class="btn-coral-pill btn-full">Save</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CHOOSE A BANK MODAL ==================== -->
+    <div id="bankPickerModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+      <div class="generic-modal-card" style="max-width:420px;width:94%;max-height:80vh;display:flex;flex-direction:column;">
+        <div class="generic-modal-header">
+          <h3>Choose a bank</h3>
+          <button type="button" id="bankPickerCloseBtn" class="modal-close-x" aria-label="Close">✕</button>
+        </div>
+        <div style="padding:10px 14px;border-bottom:1px solid #e5e7eb;">
+          <input id="bankSearchInput" type="text" placeholder="Search bank" style="width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:10px;" />
+        </div>
+        <div id="bankPickerList" style="overflow-y:auto;padding:8px 14px;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+    </div>
 
     <!-- ==================== VIP SCREEN ==================== -->
     <section id="view-vip" class="view hidden">
@@ -1198,7 +1324,6 @@
         <button type="button" class="hfilter-tab active" data-wdfilter="all">All</button>
         <button type="button" class="hfilter-tab" data-wdfilter="BANK CARD">BANK CARD</button>
         <button type="button" class="hfilter-tab" data-wdfilter="UPI">UPI</button>
-        <button type="button" class="hfilter-tab" data-wdfilter="USDT">USDT</button>
       </div>
       <div class="wd-hist-subfilters">
         <select id="wdHistStatusSelect" class="wd-filter-select">

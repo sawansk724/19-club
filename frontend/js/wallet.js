@@ -13,12 +13,44 @@
     { id: 'WD20260927210727251048478g', type: 'withdraw', channel: 'BANK CARD', amount: 250.0, status: 'Completed', utr: '758567226789', remarks: '', createdAt: '2026-09-27 21:07:27' }
   ];
 
+  const INDIAN_BANKS = [
+    'State Bank of India',
+    'HDFC Bank',
+    'ICICI Bank',
+    'Axis Bank',
+    'Punjab National Bank',
+    'Bank of Baroda',
+    'Canara Bank',
+    'Union Bank of India',
+    'Kotak Mahindra Bank',
+    'IndusInd Bank',
+    'IDFC FIRST Bank',
+    'Federal Bank',
+    'Yes Bank',
+    'Indian Bank',
+    'Central Bank of India',
+    'Telangana Grameena Bank',
+    'Andhra Pragathi Grameena Bank',
+    'Rajasthan Marudhara Gramin Bank',
+    'Abhyudaya Bank',
+    'Ujjivan Small Finance Bank',
+    'Capital Small Finance Bank',
+    'NSDL Payments Bank',
+    'ESAF Small Finance Bank',
+    'Maharashtra State Cooperative Bank',
+    'Cosmos Cooperative Bank Ltd',
+    'New India CoOperative Bank'
+  ];
+
   const UPI_PAYEE_ID = 'oxycore@ibl';
   const UPI_PAYEE_NAME = '19 Club';
+  const LS_BANKS = 'club19_saved_banks';
+  const LS_UPIS = 'club19_saved_upis';
 
   const WalletModule = {
     selectedChannel: 'UPI-QR',
     selectedWdMethod: 'BANK CARD',
+    selectedBankChoice: 'State Bank of India',
     depHistFilter: 'all',
     wdHistFilter: 'all',
     activeDepositOrderId: '',
@@ -30,8 +62,54 @@
       this.bindDeposit();
       this.bindCheckoutModal();
       this.bindWithdraw();
+      this.bindBankAndUpiViews();
       this.bindHistoryViews();
       this.syncDepositUpiBox();
+    },
+
+    getSavedBanks() {
+      try {
+        const list = JSON.parse(localStorage.getItem(LS_BANKS) || '[]');
+        if (Array.isArray(list) && list.length) return list;
+      } catch {}
+      return [
+        {
+          id: 'default-sbi',
+          bankName: 'State Bank of India',
+          holderName: 'SAWAN',
+          accountNumber: '427350000022',
+          phone: '9199990000',
+          ifsc: 'SBIN0050095'
+        }
+      ];
+    },
+
+    saveBanks(list) {
+      localStorage.setItem(LS_BANKS, JSON.stringify(list));
+    },
+
+    getSavedUpis() {
+      try {
+        const list = JSON.parse(localStorage.getItem(LS_UPIS) || '[]');
+        if (Array.isArray(list)) return list;
+      } catch {}
+      return [];
+    },
+
+    saveUpis(list) {
+      localStorage.setItem(LS_UPIS, JSON.stringify(list));
+    },
+
+    maskAccount(num) {
+      const s = String(num || '').replace(/\s+/g, '');
+      if (s.length <= 6) return s || '427350****022';
+      return `${s.slice(0, 6)}****${s.slice(-3)}`;
+    },
+
+    showSubView(id) {
+      document.querySelectorAll('.view').forEach((v) => v.classList.add('hidden'));
+      document.getElementById(id)?.classList.remove('hidden');
+      document.getElementById('bottomNav')?.classList.add('hidden');
     },
 
     formatTs(raw) {
@@ -161,9 +239,7 @@
         }
       });
 
-      document.getElementById('checkoutCancelBtn')?.addEventListener('click', () => {
-        this.closeCheckoutModal();
-      });
+      document.getElementById('checkoutCancelBtn')?.addEventListener('click', () => this.closeCheckoutModal());
 
       document.getElementById('checkoutSubmitUtrBtn')?.addEventListener('click', async () => {
         const user = window.Club19.state.user;
@@ -198,8 +274,6 @@
     },
 
     syncWalletView() {
-      const u = window.Club19.state.user;
-      if (!u) return;
       const amt = Number(document.getElementById('wdAmountInput')?.value || 200);
       const recv = document.getElementById('wdReceivedAmount');
       if (recv) recv.textContent = window.Club19.formatINR(amt);
@@ -218,22 +292,205 @@
     },
 
     updateLinkedAccountDisplay() {
-      const u = window.Club19.state.user;
-      if (!u) return;
       const title = document.getElementById('wdAccountTitle');
       const mask = document.getElementById('wdAccountMask');
+      const icon = document.getElementById('wdAccountIcon');
+      const howTo = document.getElementById('wdHowToLabel');
       if (!title || !mask) return;
 
-      if (this.selectedWdMethod === 'BANK CARD') {
-        title.textContent = 'State Bank of India';
-        mask.textContent = u.bankAccount || '427350****022';
-      } else if (this.selectedWdMethod === 'UPI') {
-        title.textContent = 'Verified UPI ID';
-        mask.textContent = u.upiId || UPI_PAYEE_ID;
+      if (this.selectedWdMethod === 'UPI') {
+        const upis = this.getSavedUpis();
+        if (icon) icon.textContent = '📱';
+        if (howTo) howTo.textContent = 'ⓘ How to bind';
+        if (upis.length) {
+          title.textContent = upis[0].name || 'Verified UPI ID';
+          mask.textContent = upis[0].upiId;
+        } else {
+          title.textContent = 'Add UPI';
+          mask.textContent = 'Tap to bind your UPI ID';
+        }
       } else {
-        title.textContent = 'USDT TRC20 Wallet';
-        mask.textContent = u.usdtAddress || 'T9ClubTRC20Wallet8891';
+        this.selectedWdMethod = 'BANK CARD';
+        const banks = this.getSavedBanks();
+        if (icon) icon.textContent = '🏛️';
+        if (howTo) howTo.textContent = 'ⓘ How to withdraw';
+        const b = banks[0];
+        title.textContent = b.bankName;
+        mask.textContent = this.maskAccount(b.accountNumber);
       }
+    },
+
+    renderBankAccountsList() {
+      const listEl = document.getElementById('savedBankAccountsList');
+      if (!listEl) return;
+      const banks = this.getSavedBanks();
+      listEl.innerHTML = banks
+        .map(
+          (b, idx) => `
+          <div class="record-card" style="cursor:pointer;" data-bank-idx="${idx}">
+            <div class="record-head" style="background:#f95959;color:#fff;border-radius:8px;padding:8px 10px;">
+              <span style="font-weight:800;">${window.Club19.escapeHtml(b.bankName)}</span>
+              <span style="font-size:11px;font-weight:700;">${idx === 0 ? '✓ Selected' : 'Select'}</span>
+            </div>
+            <div class="record-grid-row"><span>Bank account number</span><strong>${window.Club19.escapeHtml(this.maskAccount(b.accountNumber))}</strong></div>
+            <div class="record-grid-row"><span>Phone number</span><strong>${window.Club19.escapeHtml(b.phone || '-')}</strong></div>
+            <div class="record-grid-row"><span>IFSC code</span><strong>${window.Club19.escapeHtml(b.ifsc || '-')}</strong></div>
+          </div>`
+        )
+        .join('');
+
+      listEl.querySelectorAll('[data-bank-idx]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const i = Number(card.dataset.bankIdx || 0);
+          const arr = this.getSavedBanks();
+          if (i > 0 && arr[i]) {
+            const [picked] = arr.splice(i, 1);
+            arr.unshift(picked);
+            this.saveBanks(arr);
+          }
+          this.updateLinkedAccountDisplay();
+          window.Club19.navigate('withdraw');
+        });
+      });
+    },
+
+    renderUpiMethodsList() {
+      const listEl = document.getElementById('savedUpiMethodsList');
+      if (!listEl) return;
+      const upis = this.getSavedUpis();
+      if (!upis.length) {
+        listEl.innerHTML = '<div class="empty-no-data">No payment method</div>';
+        return;
+      }
+      listEl.innerHTML = upis
+        .map(
+          (u, idx) => `
+          <div class="record-card" style="cursor:pointer;" data-upi-idx="${idx}">
+            <div class="record-head">
+              <span class="record-badge">UPI</span>
+              <span class="record-status status-ok">${idx === 0 ? '✓ Selected' : 'Select'}</span>
+            </div>
+            <div class="record-grid-row"><span>UPI Name</span><strong>${window.Club19.escapeHtml(u.name)}</strong></div>
+            <div class="record-grid-row"><span>UPI ID</span><strong>${window.Club19.escapeHtml(u.upiId)}</strong></div>
+            <div class="record-grid-row"><span>Phone</span><strong>${window.Club19.escapeHtml(u.phone || '-')}</strong></div>
+          </div>`
+        )
+        .join('');
+
+      listEl.querySelectorAll('[data-upi-idx]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const i = Number(card.dataset.upiIdx || 0);
+          const arr = this.getSavedUpis();
+          if (i > 0 && arr[i]) {
+            const [picked] = arr.splice(i, 1);
+            arr.unshift(picked);
+            this.saveUpis(arr);
+          }
+          this.updateLinkedAccountDisplay();
+          window.Club19.navigate('withdraw');
+        });
+      });
+    },
+
+    renderBankPicker(query = '') {
+      const list = document.getElementById('bankPickerList');
+      if (!list) return;
+      const q = String(query || '').trim().toLowerCase();
+      const filtered = INDIAN_BANKS.filter((b) => b.toLowerCase().includes(q));
+      list.innerHTML = filtered
+        .map(
+          (name) =>
+            `<button type="button" data-bank-name="${window.Club19.escapeHtml(name)}" style="text-align:left;padding:11px 10px;border:none;border-bottom:1px solid #f1f5f9;background:#fff;font-size:13px;font-weight:600;cursor:pointer;color:#111827;">${window.Club19.escapeHtml(name)}</button>`
+        )
+        .join('');
+
+      list.querySelectorAll('[data-bank-name]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.selectedBankChoice = btn.dataset.bankName;
+          const label = document.getElementById('selectedBankName');
+          if (label) label.textContent = this.selectedBankChoice;
+          document.getElementById('bankPickerModal')?.classList.add('hidden');
+        });
+      });
+    },
+
+    bindBankAndUpiViews() {
+      document.getElementById('bankAccBackBtn')?.addEventListener('click', () => window.Club19.navigate('withdraw'));
+      document.getElementById('openAddBankBtn')?.addEventListener('click', () => {
+        this.selectedBankChoice = 'Please select a bank';
+        const label = document.getElementById('selectedBankName');
+        if (label) label.textContent = this.selectedBankChoice;
+        this.showSubView('view-add-bank');
+      });
+      document.getElementById('addBankBackBtn')?.addEventListener('click', () => {
+        this.renderBankAccountsList();
+        this.showSubView('view-bank-accounts');
+      });
+
+      document.getElementById('openBankPickerBtn')?.addEventListener('click', () => {
+        this.renderBankPicker('');
+        const s = document.getElementById('bankSearchInput');
+        if (s) s.value = '';
+        document.getElementById('bankPickerModal')?.classList.remove('hidden');
+      });
+      document.getElementById('bankPickerCloseBtn')?.addEventListener('click', () => {
+        document.getElementById('bankPickerModal')?.classList.add('hidden');
+      });
+      document.getElementById('bankSearchInput')?.addEventListener('input', (e) => {
+        this.renderBankPicker(e.target.value);
+      });
+
+      document.getElementById('saveBankAccountBtn')?.addEventListener('click', () => {
+        const bankName = this.selectedBankChoice;
+        const holderName = (document.getElementById('bankHolderInput')?.value || '').trim();
+        const accountNumber = (document.getElementById('bankNumberInput')?.value || '').replace(/\D/g, '');
+        const phone = (document.getElementById('bankPhoneInput')?.value || '').replace(/\D/g, '');
+        const ifsc = (document.getElementById('bankIfscInput')?.value || '').trim().toUpperCase();
+
+        if (!bankName || bankName === 'Please select a bank') {
+          return window.Club19.showToast('Please select a bank', 'error');
+        }
+        if (!holderName || accountNumber.length < 8 || phone.length < 10 || ifsc.length < 8) {
+          return window.Club19.showToast('Please fill all bank details correctly', 'error');
+        }
+
+        const list = this.getSavedBanks();
+        list.unshift({ id: `bk-${Date.now()}`, bankName, holderName, accountNumber, phone, ifsc });
+        this.saveBanks(list);
+        this.updateLinkedAccountDisplay();
+        window.Club19.showToast('Bank account saved', 'success');
+        this.renderBankAccountsList();
+        this.showSubView('view-bank-accounts');
+      });
+
+      document.getElementById('upiMethodsBackBtn')?.addEventListener('click', () => window.Club19.navigate('withdraw'));
+      document.getElementById('openAddUpiBtn')?.addEventListener('click', () => this.showSubView('view-add-upi'));
+      document.getElementById('addUpiBackBtn')?.addEventListener('click', () => {
+        this.renderUpiMethodsList();
+        this.showSubView('view-upi-methods');
+      });
+
+      document.getElementById('saveUpiMethodBtn')?.addEventListener('click', () => {
+        const name = (document.getElementById('upiNameInput')?.value || '').trim();
+        const phone = (document.getElementById('upiPhoneInput')?.value || '').replace(/\D/g, '');
+        const upiId = (document.getElementById('upiIdInput')?.value || '').trim();
+        const confirmUpi = (document.getElementById('upiIdConfirmInput')?.value || '').trim();
+
+        if (!name || phone.length < 10 || !upiId.includes('@')) {
+          return window.Club19.showToast('Enter valid UPI name, phone and UPI ID', 'error');
+        }
+        if (upiId !== confirmUpi) {
+          return window.Club19.showToast('UPI ID and Confirm UPI ID do not match', 'error');
+        }
+
+        const list = this.getSavedUpis();
+        list.unshift({ id: `upi-${Date.now()}`, name, phone, upiId });
+        this.saveUpis(list);
+        this.updateLinkedAccountDisplay();
+        window.Club19.showToast('UPI method saved', 'success');
+        this.renderUpiMethodsList();
+        this.showSubView('view-upi-methods');
+      });
     },
 
     bindDeposit() {
@@ -326,59 +583,19 @@
         btn.addEventListener('click', () => {
           document.querySelectorAll('#wdMethodGrid .wd-method-btn').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
-          this.selectedWdMethod = btn.dataset.method;
+          this.selectedWdMethod = btn.dataset.method === 'UPI' ? 'UPI' : 'BANK CARD';
           this.updateLinkedAccountDisplay();
         });
       });
 
       document.getElementById('linkedAccountRow')?.addEventListener('click', () => {
-        const u = window.Club19.state.user;
-        if (!u) return;
-        const fieldLabel =
-          this.selectedWdMethod === 'BANK CARD'
-            ? 'Bank Account Number'
-            : this.selectedWdMethod === 'UPI'
-            ? 'UPI ID'
-            : 'USDT TRC20 Address';
-        const currentVal =
-          this.selectedWdMethod === 'BANK CARD'
-            ? u.bankAccount
-            : this.selectedWdMethod === 'UPI'
-            ? u.upiId
-            : u.usdtAddress;
-
-        window.Club19.openModal(
-          `Update ${this.selectedWdMethod}`,
-          `
-          <div style="display:flex;flex-direction:column;gap:12px;">
-            <label style="font-size:12px;font-weight:700;">${fieldLabel}</label>
-            <input id="editPaymentVal" type="text" value="${window.Club19.escapeHtml(currentVal || '')}" style="padding:10px;border:1px solid #d1d5db;border-radius:10px;" />
-            <button type="button" id="savePaymentBtn" class="btn-coral-pill btn-full">Save Account</button>
-          </div>
-          `
-        );
-
-        document.getElementById('savePaymentBtn').onclick = async () => {
-          const val = document.getElementById('editPaymentVal').value.trim();
-          if (!val) return window.Club19.showToast('Enter a valid account value', 'error');
-          const body = { userId: u.id };
-          if (this.selectedWdMethod === 'BANK CARD') body.bankAccount = val;
-          else if (this.selectedWdMethod === 'UPI') body.upiId = val;
-          else body.usdtAddress = val;
-
-          try {
-            const data = await window.Club19.api('/api/user/payment-info', {
-              method: 'POST',
-              body: JSON.stringify(body)
-            });
-            window.Club19.setUser(data.user);
-            this.updateLinkedAccountDisplay();
-            window.Club19.closeModal();
-            window.Club19.showToast('Payout account updated', 'success');
-          } catch (err) {
-            window.Club19.showToast(err.message, 'error');
-          }
-        };
+        if (this.selectedWdMethod === 'UPI') {
+          this.renderUpiMethodsList();
+          this.showSubView('view-upi-methods');
+        } else {
+          this.renderBankAccountsList();
+          this.showSubView('view-bank-accounts');
+        }
       });
 
       const wdInput = document.getElementById('wdAmountInput');
