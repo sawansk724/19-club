@@ -17,7 +17,7 @@
   const UPI_PAYEE_NAME = '19 Club';
 
   const WalletModule = {
-    selectedChannel: 'UPI',
+    selectedChannel: 'UPI-QR',
     selectedWdMethod: 'BANK CARD',
     depHistFilter: 'all',
     wdHistFilter: 'all',
@@ -60,29 +60,11 @@
       const rawAmt = Number(amtInput?.value || 0);
       const validAmt = Number.isFinite(rawAmt) && rawAmt >= 100 ? rawAmt : 100;
 
-      const isScannerOnly = this.selectedChannel === 'Scanner';
-
-      const upiRow = document.getElementById('depositUpiRow');
-      if (upiRow) upiRow.style.display = isScannerOnly ? 'none' : 'flex';
-
       const upiEl = document.getElementById('depositUpiDisplay');
-      if (upiEl) upiEl.textContent = UPI_PAYEE_ID;
-
-      const caption = document.getElementById('depositScannerCaption');
-      if (caption) {
-        caption.textContent = isScannerOnly
-          ? 'Scan QR code only (locked amount)'
-          : 'Scan QR or pay to UPI ID above (locked amount)';
-      }
+      if (upiEl) upiEl.textContent = 'Hidden until checkout';
 
       const sticky = document.getElementById('depStickyMethod');
       if (sticky) sticky.textContent = `${this.selectedChannel} (₹${validAmt})`;
-
-      const intentUrl = this.buildUpiIntent(validAmt, this.activeDepositOrderId || '19ClubDeposit');
-      const inlineQr = document.getElementById('depositInlineQrImg');
-      if (inlineQr) {
-        inlineQr.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(intentUrl)}`;
-      }
     },
 
     openCheckoutModal(amount, orderId = '') {
@@ -199,7 +181,7 @@
               userId: user.id,
               orderId: this.activeDepositOrderId,
               amount: this.activeDepositAmount,
-              channel: 'UPI-QR',
+              channel: this.selectedChannel || 'UPI-QR',
               upiId: UPI_PAYEE_ID,
               utr
             })
@@ -262,14 +244,10 @@
         tile.addEventListener('click', () => {
           document.querySelectorAll('#depositChannelGrid .channel-tile').forEach((t) => t.classList.remove('active'));
           tile.classList.add('active');
-          this.selectedChannel = tile.dataset.channel || 'UPI';
+          const ch = tile.dataset.channel || 'UPI-QR';
+          this.selectedChannel = /^(ARPay|USDT)/i.test(ch) ? 'UPI-QR' : ch;
           this.syncDepositUpiBox();
         });
-      });
-
-      document.getElementById('copyDepositUpiBtn')?.addEventListener('click', () => {
-        navigator.clipboard?.writeText(UPI_PAYEE_ID).catch(() => {});
-        window.Club19.showToast('UPI ID copied', 'success');
       });
 
       const amtInput = document.getElementById('depAmountInput');
@@ -320,7 +298,7 @@
             try {
               const orderRes = await window.Club19.api('/api/deposit/init', {
                 method: 'POST',
-                body: JSON.stringify({ userId: user.id, amount, channel: 'UPI-QR', upiId: UPI_PAYEE_ID })
+                body: JSON.stringify({ userId: user.id, amount, channel: this.selectedChannel, upiId: UPI_PAYEE_ID })
               });
               orderId = orderRes?.orderId || orderRes?.deposit?.id || '';
             } catch {}
