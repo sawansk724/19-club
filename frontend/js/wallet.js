@@ -1,8 +1,8 @@
 (() => {
   const SAMPLE_DEPOSITS = [
-    { id: 'RC2026121712151532944', type: 'deposit', channel: 'Phonepe_QR', amount: 100.0, status: 'Failed', createdAt: '2026-12-17 12:15:15' },
+    { id: 'RC2026121712151532944', type: 'deposit', channel: 'UPI-QR', amount: 100.0, status: 'Failed', createdAt: '2026-12-17 12:15:15' },
     { id: 'RC2026113001011079088', type: 'deposit', channel: 'UPI-QR', amount: 500.0, status: 'Complete', createdAt: '2026-11-30 01:01:10' },
-    { id: 'RC2026110401221011482', type: 'deposit', channel: 'ARPay', amount: 1000.0, status: 'Complete', createdAt: '2026-11-04 01:22:10' }
+    { id: 'RC2026110401221011482', type: 'deposit', channel: 'UPI-QR', amount: 1000.0, status: 'Complete', createdAt: '2026-11-04 01:22:10' }
   ];
 
   const SAMPLE_WITHDRAWS = [
@@ -13,16 +13,21 @@
     { id: 'WD20260927210727251048478g', type: 'withdraw', channel: 'BANK CARD', amount: 250.0, status: 'Completed', utr: '758567226789', remarks: '', createdAt: '2026-09-27 21:07:27' }
   ];
 
+  const UPI_PAYEE_ID = 'oxycore@ibl';
+  const UPI_PAYEE_NAME = '19 Club';
+
   const WalletModule = {
     selectedChannel: 'UPI-QR',
     selectedWdMethod: 'BANK CARD',
     depHistFilter: 'all',
     wdHistFilter: 'all',
+    activeDepositOrderId: '',
 
     init() {
       this.bindDeposit();
       this.bindWithdraw();
       this.bindHistoryViews();
+      this.syncDepositUpiBox();
     },
 
     formatTs(raw) {
@@ -33,6 +38,40 @@
       return d.toISOString().replace('T', ' ').slice(0, 19);
     },
 
+    buildUpiIntent(amount, note = 'Deposit') {
+      const amt = Number(amount || 0);
+      const safeAmt = Number.isFinite(amt) && amt >= 100 ? amt.toFixed(2) : '100.00';
+      const params = new URLSearchParams({
+        pa: UPI_PAYEE_ID,
+        pn: UPI_PAYEE_NAME,
+        am: safeAmt,
+        cu: 'INR',
+        tn: String(note || 'Deposit').slice(0, 40)
+      });
+      return `upi://pay?${params.toString()}`;
+    },
+
+    syncDepositUpiBox() {
+      const amtInput = document.getElementById('depAmountInput');
+      const rawAmt = Number(amtInput?.value || 0);
+      const validAmt = Number.isFinite(rawAmt) && rawAmt >= 100 ? rawAmt : 100;
+
+      const upiEl = document.getElementById('depositUpiDisplay');
+      if (upiEl) upiEl.textContent = UPI_PAYEE_ID;
+
+      const sticky = document.getElementById('depStickyMethod');
+      if (sticky) sticky.textContent = `${this.selectedChannel} (₹${validAmt})`;
+
+      const intentUrl = this.buildUpiIntent(validAmt, this.activeDepositOrderId || '19ClubDeposit');
+      const upiLinkEl = document.getElementById('upiPayIntentLink');
+      if (upiLinkEl) upiLinkEl.setAttribute('href', intentUrl);
+
+      const qrImg = document.getElementById('depositQrImage');
+      if (qrImg) {
+        qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(intentUrl)}`;
+      }
+    },
+
     syncWalletView() {
       const u = window.Club19.state.user;
       if (!u) return;
@@ -41,6 +80,7 @@
       if (recv) recv.textContent = window.Club19.formatINR(amt);
       this.updateLinkedAccountDisplay();
       this.updateDepositButtonState();
+      this.syncDepositUpiBox();
       this.renderDepositHistoryLists();
       this.renderWithdrawHistoryLists();
     },
@@ -49,6 +89,7 @@
       const val = Number(document.getElementById('depAmountInput')?.value || 0);
       const btn = document.getElementById('depSubmitBtn');
       if (btn) btn.classList.toggle('is-muted', !Number.isFinite(val) || val < 100);
+      this.syncDepositUpiBox();
     },
 
     updateLinkedAccountDisplay() {
@@ -63,7 +104,7 @@
         mask.textContent = u.bankAccount || '427350****022';
       } else if (this.selectedWdMethod === 'UPI') {
         title.textContent = 'Verified UPI ID';
-        mask.textContent = u.upiId || 'oxycore@ibl';
+        mask.textContent = u.upiId || UPI_PAYEE_ID;
       } else {
         title.textContent = 'USDT TRC20 Wallet';
         mask.textContent = u.usdtAddress || 'T9ClubTRC20Wallet8891';
@@ -78,36 +119,41 @@
         tile.addEventListener('click', () => {
           document.querySelectorAll('#depositChannelGrid .channel-tile').forEach((t) => t.classList.remove('active'));
           tile.classList.add('active');
-          this.selectedChannel = tile.dataset.channel;
-          const upiEl = document.getElementById('depositUpiDisplay');
-          if (upiEl) {
-            upiEl.textContent = this.selectedChannel.includes('USDT') ? 'T9ClubTRC20Wallet8891' : 'oxycore@ibl';
-          }
-          const sticky = document.getElementById('depStickyMethod');
-          if (sticky) sticky.textContent = this.selectedChannel;
+          this.selectedChannel = 'UPI-QR';
+          this.syncDepositUpiBox();
         });
       });
 
       document.getElementById('copyDepositUpiBtn')?.addEventListener('click', () => {
-        const val = document.getElementById('depositUpiDisplay')?.textContent || 'oxycore@ibl';
-        navigator.clipboard?.writeText(val).catch(() => {});
-        window.Club19.showToast('Payment ID copied', 'success');
+        navigator.clipboard?.writeText(UPI_PAYEE_ID).catch(() => {});
+        window.Club19.showToast('UPI ID copied (oxycore@ibl)', 'success');
       });
 
       const amtInput = document.getElementById('depAmountInput');
-      amtInput?.addEventListener('input', () => this.updateDepositButtonState());
+      amtInput?.addEventListener('input', () => {
+        this.activeDepositOrderId = '';
+        this.updateDepositButtonState();
+      });
 
       document.querySelectorAll('#depAmountChips .amt-chip').forEach((chip) => {
         chip.addEventListener('click', () => {
           document.querySelectorAll('#depAmountChips .amt-chip').forEach((c) => c.classList.remove('active'));
           chip.classList.add('active');
-          if (amtInput) amtInput.value = chip.dataset.amount;
+          if (amtInput) {
+            amtInput.value = chip.dataset.amount;
+            amtInput.readOnly = true; // Preset amount lock
+          }
+          this.activeDepositOrderId = '';
           this.updateDepositButtonState();
         });
       });
 
       document.getElementById('depClearBtn')?.addEventListener('click', () => {
-        if (amtInput) amtInput.value = '';
+        if (amtInput) {
+          amtInput.value = '';
+          amtInput.readOnly = false;
+        }
+        this.activeDepositOrderId = '';
         document.querySelectorAll('#depAmountChips .amt-chip').forEach((c) => c.classList.remove('active'));
         this.updateDepositButtonState();
       });
@@ -128,11 +174,32 @@
         try {
           const data = await window.Club19.api('/api/deposit', {
             method: 'POST',
-            body: JSON.stringify({ userId: user.id, amount, channel: this.selectedChannel, utr })
+            body: JSON.stringify({
+              userId: user.id,
+              amount,
+              channel: 'UPI-QR',
+              upiId: UPI_PAYEE_ID,
+              utr
+            })
           });
-          window.Club19.setUser(data.user);
+
+          this.activeDepositOrderId = data.orderId || data.deposit?.id || '';
+          this.syncDepositUpiBox();
+
+          if (data.user) window.Club19.setUser(data.user);
           this.renderDepositHistoryLists();
-          window.Club19.showToast(data.message || 'Deposit credited!', 'success');
+
+          const intentUrl = this.buildUpiIntent(amount, this.activeDepositOrderId || '19ClubDeposit');
+          window.Club19.showToast(
+            data.message || `Order created for ₹${amount}. Pay exact ₹${amount} to ${UPI_PAYEE_ID}.`,
+            'success'
+          );
+
+          // Mobile par locked UPI intent open karne ke liye (agar button nahi hai toh fallback)
+          if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && !utr) {
+            window.location.href = intentUrl;
+          }
+
           if (document.getElementById('depUtrInput')) document.getElementById('depUtrInput').value = '';
         } catch (err) {
           window.Club19.showToast(err.message, 'error');
@@ -184,7 +251,7 @@
           `
           <div style="display:flex;flex-direction:column;gap:12px;">
             <label style="font-size:12px;font-weight:700;">${fieldLabel}</label>
-            <input id="editPaymentVal" type="text" value="${window.Club19.escapeHtml(currentVal)}" style="padding:10px;border:1px solid #d1d5db;border-radius:10px;" />
+            <input id="editPaymentVal" type="text" value="${window.Club19.escapeHtml(currentVal || '')}" style="padding:10px;border:1px solid #d1d5db;border-radius:10px;" />
             <button type="button" id="savePaymentBtn" class="btn-coral-pill btn-full">Save Account</button>
           </div>
           `
@@ -319,8 +386,8 @@
     },
 
     renderDepositCard(t) {
-      const isOk = /success|complete/i.test(t.status);
-      const stCls = isOk ? 'status-ok' : /fail/i.test(t.status) ? 'status-fail' : 'status-wait';
+      const isOk = /success|complete|approved/i.test(t.status);
+      const stCls = isOk ? 'status-ok' : /fail|reject/i.test(t.status) ? 'status-fail' : 'status-wait';
       const orderNum = t.id || 'RC202612170001';
       return `
         <div class="record-card">
