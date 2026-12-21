@@ -753,49 +753,32 @@
           <div class="wcard-mask-row">•••• •••• •••• ••••</div>
         </div>
 
-        <div class="channel-grid channel-grid-4" id="depositChannelGrid">
+        <div class="channel-grid" id="depositChannelGrid" style="grid-template-columns: 1fr;">
           <button type="button" class="channel-tile active" data-channel="UPI-QR">
-            <span class="ch-tag">UPI</span><span>UPI-QR</span>
-          </button>
-          <button type="button" class="channel-tile" data-channel="Innata UPI-QR">
-            <span class="ch-tag">FAST</span><span>Innata UPI-QR</span>
-          </button>
-          <button type="button" class="channel-tile" data-channel="Expert Paytm-QR">
-            <span class="ch-tag">PAYTM</span><span>Expert Paytm-QR</span>
-          </button>
-          <button type="button" class="channel-tile" data-channel="UPI-QR PAY">
-            <span class="ch-tag">QR</span><span>UPI-QR PAY</span>
-          </button>
-          <button type="button" class="channel-tile" data-channel="USDT-TRC20">
-            <span class="bonus-pct-pill">+2%</span>
-            <span class="ch-tag tag-green">₮</span><span>USDT-TRC20</span>
-          </button>
-          <button type="button" class="channel-tile" data-channel="USDT-BEP20">
-            <span class="bonus-pct-pill">+2%</span>
-            <span class="ch-tag tag-green">₮</span><span>USDT-BEP20</span>
-          </button>
-          <button type="button" class="channel-tile" data-channel="ARPay">
-            <span class="bonus-pct-pill">+2%</span>
-            <span class="ch-tag tag-amber">A</span><span>ARPay</span>
+            <span class="ch-tag">UPI</span><span>UPI-QR (Instant)</span>
           </button>
         </div>
 
         <div class="white-card">
           <div class="channel-assigned-row">
             <span class="card-heading">💎 Deposit channel</span>
-            <span class="smart-pick-label">Smart pick <span class="assigned-pill">✓ Auto-assigned</span></span>
+            <span class="smart-pick-label">UPI Auto <span class="assigned-pill">✓ Locked Amount</span></span>
           </div>
           <div class="upi-copy-row">
             <span>Pay ID: <strong id="depositUpiDisplay">oxycore@ibl</strong></span>
             <button type="button" id="copyDepositUpiBtn" class="copy-pill-btn">Copy</button>
+          </div>
+          <div style="text-align:center; margin-top:12px;">
+            <img id="depositQrImage" alt="Scan UPI QR" style="display:block; margin:0 auto 10px; width:180px; height:180px; border-radius:12px; border:1px solid #e5e7eb; padding:6px; background:#fff;" />
+            <a id="upiPayIntentLink" href="upi://pay?pa=oxycore@ibl&pn=19+Club&am=100.00&cu=INR&tn=19ClubDeposit" class="btn-coral-pill btn-full" style="display:block; text-align:center; text-decoration:none;">Pay Exact Amount via UPI App</a>
           </div>
         </div>
 
         <div class="white-card">
           <div class="card-heading">💰 Deposit amount</div>
           <div class="amount-chips-grid" id="depAmountChips">
-            <button type="button" class="amt-chip" data-amount="100">₹ 100</button>
-            <button type="button" class="amt-chip active" data-amount="300">₹ 300</button>
+            <button type="button" class="amt-chip active" data-amount="100">₹ 100</button>
+            <button type="button" class="amt-chip" data-amount="300">₹ 300</button>
             <button type="button" class="amt-chip" data-amount="500">₹ 500</button>
             <button type="button" class="amt-chip" data-amount="1000">₹ 1K</button>
             <button type="button" class="amt-chip" data-amount="2000">₹ 2K</button>
@@ -806,7 +789,7 @@
 
           <div class="money-input-box">
             <span class="rupee-prefix">₹</span>
-            <input id="depAmountInput" type="number" min="100" step="1" value="300" placeholder="100.00 - ₹50,000.00" />
+            <input id="depAmountInput" type="number" min="100" step="1" value="100" placeholder="100.00 - ₹50,000.00" />
             <button type="button" id="depClearBtn" class="clear-input-btn" aria-label="Clear amount">×</button>
           </div>
 
@@ -833,8 +816,8 @@
 
       <div class="deposit-sticky-bar">
         <div class="dep-sticky-info">
-          <span>Recharge Method <strong id="depStickyMethod">UPI-QR</strong></span>
-          <span>Channel <strong class="text-coral">Smart pick</strong></span>
+          <span>Recharge Method <strong id="depStickyMethod">UPI-QR (₹100)</strong></span>
+          <span>Channel <strong class="text-coral">UPI Auto</strong></span>
         </div>
         <button type="button" id="depSubmitBtn" class="btn-coral-sm dep-sticky-btn">Deposit</button>
       </div>
@@ -1197,8 +1180,6 @@
       <div class="history-filter-tabs" id="depHistFilterTabs">
         <button type="button" class="hfilter-tab active" data-depfilter="all">All</button>
         <button type="button" class="hfilter-tab" data-depfilter="UPI-QR">UPI-QR</button>
-        <button type="button" class="hfilter-tab" data-depfilter="USDT">USDT</button>
-        <button type="button" class="hfilter-tab" data-depfilter="ARPay">ARPay</button>
       </div>
       <div class="subpage-scroll">
         <div id="fullDepositHistoryList" class="record-cards-stack"></div>
