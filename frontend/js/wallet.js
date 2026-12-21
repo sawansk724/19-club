@@ -17,7 +17,7 @@
   const UPI_PAYEE_NAME = '19 Club';
 
   const WalletModule = {
-    selectedChannel: 'UPI-QR',
+    selectedChannel: 'UPI',
     selectedWdMethod: 'BANK CARD',
     depHistFilter: 'all',
     wdHistFilter: 'all',
@@ -60,12 +60,17 @@
       const rawAmt = Number(amtInput?.value || 0);
       const validAmt = Number.isFinite(rawAmt) && rawAmt >= 100 ? rawAmt : 100;
 
-      // Deposit screen par UPI ID hide rakho (next popup me dikhega)
       const upiEl = document.getElementById('depositUpiDisplay');
-      if (upiEl) upiEl.textContent = 'Hidden until checkout';
+      if (upiEl) upiEl.textContent = UPI_PAYEE_ID;
 
       const sticky = document.getElementById('depStickyMethod');
       if (sticky) sticky.textContent = `${this.selectedChannel} (₹${validAmt})`;
+
+      const intentUrl = this.buildUpiIntent(validAmt, this.activeDepositOrderId || '19ClubDeposit');
+      const inlineQr = document.getElementById('depositInlineQrImg');
+      if (inlineQr) {
+        inlineQr.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(intentUrl)}`;
+      }
     },
 
     openCheckoutModal(amount, orderId = '') {
@@ -245,9 +250,14 @@
         tile.addEventListener('click', () => {
           document.querySelectorAll('#depositChannelGrid .channel-tile').forEach((t) => t.classList.remove('active'));
           tile.classList.add('active');
-          this.selectedChannel = 'UPI-QR';
+          this.selectedChannel = tile.dataset.channel || 'UPI';
           this.syncDepositUpiBox();
         });
+      });
+
+      document.getElementById('copyDepositUpiBtn')?.addEventListener('click', () => {
+        navigator.clipboard?.writeText(UPI_PAYEE_ID).catch(() => {});
+        window.Club19.showToast('UPI ID copied', 'success');
       });
 
       const amtInput = document.getElementById('depAmountInput');
@@ -301,9 +311,7 @@
                 body: JSON.stringify({ userId: user.id, amount, channel: 'UPI-QR', upiId: UPI_PAYEE_ID })
               });
               orderId = orderRes?.orderId || orderRes?.deposit?.id || '';
-            } catch {
-              // Agar /api/deposit/init endpoint nahi hai toh UTR submit par /api/deposit call hoga
-            }
+            } catch {}
           }
           this.openCheckoutModal(amount, orderId);
         } finally {

@@ -753,10 +753,14 @@
           <div class="wcard-mask-row">•••• •••• •••• ••••</div>
         </div>
 
-        <div class="channel-grid" id="depositChannelGrid" style="grid-template-columns: 1fr;">
-          <button type="button" class="channel-tile active" data-channel="UPI-QR" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px;">
+        <div class="channel-grid" id="depositChannelGrid" style="grid-template-columns: 1fr 1fr; gap: 10px;">
+          <button type="button" class="channel-tile active" data-channel="UPI" data-mode="upi" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#fff;color:#111827;font-weight:900;font-size:12px;border:1px solid rgba(0,0,0,0.08);">UPI</span>
+            <span style="font-weight:800;">UPI</span>
+          </button>
+          <button type="button" class="channel-tile" data-channel="Scanner" data-mode="scanner" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;">
             <span style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#fff;color:#111827;font-weight:900;font-size:12px;border:1px solid rgba(0,0,0,0.08);">QR</span>
-            <span style="font-weight:800;">UPI-QR</span>
+            <span style="font-weight:800;">Scanner</span>
           </button>
         </div>
 
@@ -766,8 +770,12 @@
             <span class="smart-pick-label">UPI <span class="assigned-pill">✓ Auto-assigned</span></span>
           </div>
           <div class="upi-copy-row">
-            <span>UPI: <strong id="depositUpiDisplay">Hidden until checkout</strong></span>
-            <span style="font-size:11px;color:#6b7280;font-weight:700;">Shown on next step</span>
+            <span>UPI ID: <strong id="depositUpiDisplay">oxycore@ibl</strong></span>
+            <button type="button" id="copyDepositUpiBtn" class="copy-pill-btn">Copy</button>
+          </div>
+          <div id="depositInlineScannerBox" style="text-align:center;margin-top:10px;padding-top:10px;border-top:1px dashed #e5e7eb;">
+            <img id="depositInlineQrImg" alt="UPI Scanner QR" style="width:140px;height:140px;margin:0 auto 6px;display:block;border-radius:8px;border:1px solid #e5e7eb;padding:4px;background:#fff;" />
+            <div style="font-size:11px;color:#6b7280;font-weight:700;">Scan QR or pay to UPI ID above (locked amount)</div>
           </div>
         </div>
 
@@ -809,7 +817,7 @@
 
       <div class="deposit-sticky-bar">
         <div class="dep-sticky-info">
-          <span>Recharge Method <strong id="depStickyMethod">UPI-QR (₹100)</strong></span>
+          <span>Recharge Method <strong id="depStickyMethod">UPI (₹100)</strong></span>
           <span>Channel <strong class="text-coral">UPI Auto</strong></span>
         </div>
         <button type="button" id="depSubmitBtn" class="btn-coral-sm dep-sticky-btn">Deposit</button>
