@@ -201,6 +201,15 @@ function requireAdmin(req, res, next) {
   });
 }
 
+async function attachUserPhones(rows) {
+  if (!Array.isArray(rows) || !rows.length) return [];
+  const ids = [...new Set(rows.map((r) => r.user_id).filter(Boolean))];
+  if (!ids.length) return rows.map((r) => ({ ...r, phone: '—' }));
+  const { data: users } = await supabase.from('users').select('id, phone').in('id', ids);
+  const map = new Map((users || []).map((u) => [u.id, u.phone]));
+  return rows.map((r) => ({ ...r, phone: r.users?.phone || map.get(r.user_id) || '—' }));
+}
+
 async function tryAutoMatchDeposit({ deposit, utrLog }) {
   if (!deposit || !utrLog) return { matched: false };
   if (deposit.status === 'approved') return { matched: true, already_approved: true };
@@ -595,16 +604,6 @@ async function handleShortcutUtrWebhook(req, res) {
     const utr = normalizeUtr(rawUtr);
     const paidAmount = parseAmount(rawAmount);
 
-    console.log('[Webhook] Incoming:', {
-      rawBody: body,
-      rawText,
-      rawUtr,
-      rawAmount,
-      utr,
-      paidAmount,
-      source: body.source || 'ios_shortcut'
-    });
-
     if (!/^\d{12}$/.test(utr) || !Number.isFinite(paidAmount) || paidAmount <= 0) {
       return res.status(400).json({
         ok: false,
@@ -797,15 +796,13 @@ app.post('/api/admin/payment-settings', requireAdmin, async (req, res) => {
 
 app.get('/api/admin/deposits', requireAdmin, async (req, res) => {
   try {
-    const status = req.query.status || 'pending';
-    const { data, error } = await supabase
-      .from('deposits')
-      .select('*, users(phone, is_demo)')
-      .eq('status', status)
-      .order('created_at', { ascending: false });
+    const status = String(req.query.status || 'pending');
+    let query = supabase.from('deposits').select('*').order('created_at', { ascending: false }).limit(200);
+    if (status !== 'all') query = query.eq('status', status);
 
+    const { data, error } = await query;
     if (error) throw error;
-    res.json({ deposits: data });
+    res.json({ deposits: await attachUserPhones(data || []) });
   } catch (err) {
     console.error('[Admin] List deposits error:', err.message || err);
     res.status(500).json({ error: 'Failed to load deposits' });
@@ -855,15 +852,13 @@ app.post('/api/admin/deposits/:id/reject', requireAdmin, async (req, res) => {
 
 app.get('/api/admin/withdrawals', requireAdmin, async (req, res) => {
   try {
-    const status = req.query.status || 'pending';
-    const { data, error } = await supabase
-      .from('withdrawals')
-      .select('*, users(phone, is_demo)')
-      .eq('status', status)
-      .order('created_at', { ascending: false });
+    const status = String(req.query.status || 'pending');
+    let query = supabase.from('withdrawals').select('*').order('created_at', { ascending: false }).limit(200);
+    if (status !== 'all') query = query.eq('status', status);
 
+    const { data, error } = await query;
     if (error) throw error;
-    res.json({ withdrawals: data });
+    res.json({ withdrawals: await attachUserPhones(data || []) });
   } catch (err) {
     console.error('[Admin] List withdrawals error:', err.message || err);
     res.status(500).json({ error: 'Failed to load withdrawals' });
@@ -908,6 +903,36 @@ app.post('/api/admin/withdrawals/:id/reject', requireAdmin, async (req, res) => 
   } catch (err) {
     console.error('[Admin] Reject withdrawal error:', err.message || err);
     res.status(500).json({ error: 'Reject/refund failed' });
+  }
+});
+
+app.get('/api/admin/utr-logs', requireAdmin, async (_req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('bank_utr_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    res.json({ logs: data || [] });
+  } catch (err) {
+    console.error('[Admin] UTR logs error:', err.message || err);
+    res.status(500).json({ error: 'Failed to load UTR logs' });
+  }
+});
+
+app.get('/api/admin/users', requireAdmin, async (_req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, phone, role, balance, created_at')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    res.json({ users: data || [] });
+  } catch (err) {
+    console.error('[Admin] Users list error:', err.message || err);
+    res.status(500).json({ error: 'Failed to load users' });
   }
 });
 

@@ -3,19 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>19° CLUB — Admin Console</title>
+  <title>19° CLUB — Admin & Account Console</title>
   <style>
     :root {
       --bg: #110b10;
       --sidebar: #171016;
-      --panel: rgba(34, 21, 31, 0.86);
-      --panel-2: rgba(51, 30, 46, 0.92);
+      --panel: rgba(34, 21, 31, 0.88);
+      --panel-2: rgba(51, 30, 46, 0.94);
       --hover: rgba(244, 114, 182, 0.11);
       --border: rgba(244, 168, 208, 0.16);
       --text: #fbf4f8;
       --muted: #bfa4b4;
       --accent: #f472b6;
-      --accent-2: #c084fc;
       --gold: #f5d061;
       --gold-ink: #17140b;
     }
@@ -24,862 +23,371 @@
       background:
         radial-gradient(circle at 18% 14%, rgba(244, 114, 182, 0.22), transparent 44%),
         radial-gradient(circle at 84% 78%, rgba(192, 132, 252, 0.16), transparent 48%),
-        radial-gradient(circle at 58% 36%, rgba(245, 208, 97, 0.06), transparent 55%),
         var(--bg);
-      background-size: 140% 140%, 140% 140%, 100% 100%, auto;
-      animation: ambientShift 14s ease-in-out infinite alternate;
-      color: var(--text);
-      height: 100vh;
-      display: flex;
-      overflow: hidden;
-    }
-
-    @keyframes ambientShift {
-      0%   { background-position: 0% 0%, 100% 100%, 50% 50%, 0 0; }
-      100% { background-position: 35% 25%, 65% 75%, 50% 50%, 0 0; }
+      color: var(--text); height: 100vh; display: flex; overflow: hidden;
     }
     @keyframes viewEnter {
-      from { opacity: 0; transform: translateY(10px) scale(0.992); filter: blur(4px); }
-      to   { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
     }
-    @keyframes badgePulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 114, 182, 0.45); }
-      50%      { box-shadow: 0 0 14px 3px rgba(244, 114, 182, 0.22); }
-    }
-
-    /* Login */
     #loginOverlay {
-      position: fixed; inset: 0; z-index: 999;
-      background: radial-gradient(circle at 50% 35%, rgba(244,114,182,0.16), rgba(12,7,11,0.96) 65%);
-      backdrop-filter: blur(10px);
+      position: fixed; inset: 0; z-index: 999; background: rgba(12,7,11,0.96);
       display: flex; align-items: center; justify-content: center; padding: 16px;
-      transition: opacity 0.25s ease;
     }
-    .login-card {
-      width: 100%; max-width: 390px; background: var(--panel); border: 1px solid var(--border);
-      backdrop-filter: blur(18px); border-radius: 16px; padding: 28px;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.55); animation: viewEnter 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .login-card h2 { font-size: 20px; margin-bottom: 6px; }
-    .login-card p { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
-    .field { margin-bottom: 13px; }
+    .login-card { width: 100%; max-width: 390px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 28px; }
+    .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    .field input, .field select {
+    .field input, .field select, .field textarea {
       width: 100%; background: rgba(15,9,14,0.8); border: 1px solid var(--border); color: var(--text);
       padding: 10px 12px; border-radius: 10px; font-size: 13px; outline: none;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
-    .field input:focus, .field select:focus {
-      border-color: var(--accent); box-shadow: 0 0 0 3px rgba(244,114,182,0.18);
-    }
-
-    /* Buttons & Badges */
-    .btn-gold {
+    .btn-accent {
       background: linear-gradient(135deg, #f472b6, #d946ef); color: #fff; border: none; border-radius: 10px;
       padding: 8px 13px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-      box-shadow: 0 6px 20px rgba(217, 70, 239, 0.25);
-      transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
     }
-    .btn-gold:hover { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 8px 24px rgba(244,114,182,0.35); }
-    .btn-gold:active { transform: scale(0.97); }
     .btn-ghost {
       background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
       padding: 8px 12px; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
     }
-    .btn-ghost:hover { border-color: var(--accent); background: var(--hover); transform: translateY(-1px); }
-    .btn-ok {
-      background: rgba(56,193,114,0.16); color: #6ee7a4; border: 1px solid rgba(56,193,114,0.38);
-      padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer;
-      transition: transform 0.15s ease, background 0.15s ease;
-    }
-    .btn-ok:hover { transform: translateY(-1px); background: rgba(56,193,114,0.26); }
-    .btn-no {
-      background: rgba(244,63,94,0.16); color: #fda4af; border: 1px solid rgba(244,63,94,0.38);
-      padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer;
-      transition: transform 0.15s ease, background 0.15s ease;
-    }
-    .btn-no:hover { transform: translateY(-1px); background: rgba(244,63,94,0.26); }
-    .badge {
-      background: linear-gradient(135deg, var(--gold), #f59e0b); color: var(--gold-ink); font-size: 10px; font-weight: 800;
-      padding: 2px 7px; border-radius: 999px; animation: badgePulse 2.8s ease-in-out infinite;
-    }
-    .pill {
-      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
-      font-size: 11px; font-weight: 600; border: 1px solid var(--border); color: var(--muted); background: var(--panel-2);
-    }
+    .btn-ok { background: rgba(56,193,114,0.16); color: #6ee7a4; border: 1px solid rgba(56,193,114,0.38); padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .btn-no { background: rgba(244,63,94,0.16); color: #fda4af; border: 1px solid rgba(244,63,94,0.38); padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .badge { background: var(--gold); color: var(--gold-ink); font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+    .pill { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--border); color: var(--muted); background: var(--panel-2); }
     .pill.pending { color: var(--gold); border-color: rgba(245,208,97,0.42); background: rgba(245,208,97,0.12); }
     .pill.approved, .pill.paid { color: #6ee7a4; border-color: rgba(56,193,114,0.38); background: rgba(56,193,114,0.12); }
     .pill.rejected { color: #fda4af; border-color: rgba(244,63,94,0.38); background: rgba(244,63,94,0.12); }
     .pill.flagged { color: #f9a8d4; border-color: rgba(244,114,182,0.45); background: rgba(244,114,182,0.15); }
 
-    /* Sidebar */
-    aside {
-      width: 234px; background: var(--sidebar); border-right: 1px solid var(--border);
-      backdrop-filter: blur(18px); padding: 14px 10px; display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0;
-    }
-    .brand-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 10px 14px; }
-    .brand { font-size: 15px; font-weight: 800; letter-spacing: 1.4px; }
-    .brand sup { font-size: 9px; color: var(--accent); margin-left: 3px; }
-    .sec-label {
-      font-size: 10px; font-weight: 700; letter-spacing: 0.9px; color: #8b6c80;
-      text-transform: uppercase; padding: 11px 10px 4px;
-    }
-    .nav-btn {
-      width: 100%; background: transparent; border: 1px solid transparent; color: #d8c2d0; padding: 7.5px 10px;
-      border-radius: 10px; font-size: 12.5px; cursor: pointer; display: flex; align-items: center;
-      justify-content: space-between; text-align: left; margin-bottom: 2px;
-      transition: background 0.2s ease, transform 0.18s ease, border-color 0.2s ease, color 0.2s ease;
-    }
+    aside { width: 232px; background: var(--sidebar); border-right: 1px solid var(--border); padding: 14px 10px; display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0; }
+    .brand { font-size: 15px; font-weight: 800; letter-spacing: 1.4px; padding: 4px 10px 14px; }
+    .sec-label { font-size: 10px; font-weight: 700; letter-spacing: 0.9px; color: #8b6c80; text-transform: uppercase; padding: 11px 10px 4px; }
+    .nav-btn { width: 100%; background: transparent; border: 1px solid transparent; color: #d8c2d0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; cursor: pointer; display: flex; justify-content: space-between; margin-bottom: 2px; transition: 0.18s ease; }
     .nav-btn:hover { background: var(--hover); transform: translateX(3px); color: #fff; }
-    .nav-btn.active {
-      background: linear-gradient(90deg, rgba(244,114,182,0.24), rgba(192,132,252,0.12));
-      border-color: rgba(244,114,182,0.38); color: #fff; font-weight: 600;
-      box-shadow: inset 3px 0 0 var(--accent);
-    }
+    .nav-btn.active { background: linear-gradient(90deg, rgba(244,114,182,0.24), rgba(192,132,252,0.12)); border-color: rgba(244,114,182,0.38); color: #fff; font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 
-    /* Main */
     main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
-    header {
-      height: 54px; border-bottom: 1px solid var(--border); padding: 0 18px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      background: rgba(22, 13, 21, 0.82); backdrop-filter: blur(16px);
-    }
-    .hdr-left { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; }
-    .search-wrap {
-      flex: 1; max-width: 390px; background: var(--panel); border: 1px solid var(--border);
-      border-radius: 10px; padding: 6px 12px; display: flex; align-items: center; gap: 8px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    .search-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(244,114,182,0.14); }
+    header { height: 54px; border-bottom: 1px solid var(--border); padding: 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: rgba(22,13,21,0.82); }
+    .search-wrap { flex: 1; max-width: 380px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 6px 12px; display: flex; gap: 8px; }
     .search-wrap input { width: 100%; background: transparent; border: none; color: var(--text); font-size: 12.5px; outline: none; }
-    .kbd { font-size: 10px; color: var(--muted); border: 1px solid var(--border); padding: 1px 5px; border-radius: 4px; }
-    .avatar {
-      width: 30px; height: 30px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--accent);
-      color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center;
-    }
-
     .content { flex: 1; overflow-y: auto; padding: 22px 26px; }
-    .content > section:not(.hidden) { animation: viewEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
-    .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
-    .page-head h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.3px; }
-    .page-head p { font-size: 12.5px; color: var(--muted); margin-top: 4px; max-width: 820px; }
+    .content > section:not(.hidden) { animation: viewEnter 0.25s ease; }
 
-    .subtabs {
-      display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; overflow-x: auto; padding-bottom: 1px;
-    }
-    .subtab {
-      background: transparent; border: none; color: var(--muted); padding: 8px 12px; font-size: 12.5px;
-      cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap;
-      transition: color 0.2s ease, border-color 0.2s ease;
-    }
-    .subtab:hover { color: #fff; }
+    .wallet-bar { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .quick-btn { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; color: var(--text); cursor: pointer; text-align: left; transition: 0.18s ease; }
+    .quick-btn:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .menu-list { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 16px; }
+    .menu-row { width: 100%; background: transparent; border: none; border-bottom: 1px solid var(--border); color: var(--text); padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 13px; }
+    .menu-row:last-child { border-bottom: none; }
+    .menu-row:hover { background: var(--hover); }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+    .stat .k { font-size: 11.5px; color: var(--muted); }
+    .stat .v { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; min-width: 680px; }
+    th, td { padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 12.5px; text-align: left; }
+    th { color: var(--muted); }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; max-width: 620px; margin-bottom: 14px; }
+    .subtabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+    .subtab { background: transparent; border: none; color: var(--muted); padding: 8px 12px; cursor: pointer; border-bottom: 2px solid transparent; }
     .subtab.active { color: #fff; border-bottom-color: var(--accent); font-weight: 600; }
-
-    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
-    .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .filter-input {
-      background: var(--panel); border: 1px solid var(--border); color: var(--text);
-      padding: 8px 12px; border-radius: 10px; font-size: 12.5px; width: 250px; outline: none;
-      transition: border-color 0.2s ease;
-    }
-    .filter-input:focus { border-color: var(--accent); }
-
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .stat {
-      background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(14px);
-      border-radius: 14px; padding: 14px 16px;
-      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    .stat:hover { transform: translateY(-2px); border-color: rgba(244,114,182,0.42); box-shadow: 0 12px 28px rgba(0,0,0,0.35); }
-    .stat .k { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
-    .stat .v { font-size: 24px; font-weight: 700; }
-
-    .table-wrap {
-      background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(14px);
-      border-radius: 14px; overflow-x: auto; box-shadow: 0 16px 40px rgba(0,0,0,0.32);
-    }
-    table { width: 100%; border-collapse: collapse; min-width: 760px; }
-    th, td { padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 12.5px; text-align: left; }
-    th { color: var(--muted); font-weight: 600; font-size: 11.5px; cursor: pointer; }
-    tr:last-child td { border-bottom: none; }
-    tr { transition: background 0.16s ease; }
-    tr:hover td { background: var(--hover); }
-
-    .card {
-      background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(14px);
-      border-radius: 14px; padding: 20px; max-width: 640px;
-    }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-
-    .modal-bg {
-      position: fixed; inset: 0; background: rgba(9,5,9,0.76); backdrop-filter: blur(6px); z-index: 950;
-      display: none; align-items: center; justify-content: center; padding: 16px;
-    }
-    .modal-bg.open { display: flex; }
-    .modal {
-      width: 100%; max-width: 460px; background: var(--panel); border: 1px solid var(--border);
-      border-radius: 14px; padding: 22px; animation: viewEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .toast {
-      position: fixed; right: 20px; bottom: 20px; z-index: 1000; background: var(--panel-2);
-      border: 1px solid var(--accent); color: var(--text); padding: 11px 16px; border-radius: 12px;
-      font-size: 12.5px; display: none; box-shadow: 0 14px 34px rgba(0,0,0,0.55);
-      animation: viewEnter 0.2s ease;
-    }
+    .toast { position: fixed; right: 20px; bottom: 20px; z-index: 1000; background: var(--panel-2); border: 1px solid var(--accent); color: #fff; padding: 11px 16px; border-radius: 12px; font-size: 12.5px; display: none; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-
-  <!-- Login -->
   <div id="loginOverlay">
     <div class="login-card">
-      <h2>19° CLUB Admin</h2>
-      <p>Sign in with your admin mobile number and password.</p>
+      <h2 style="margin-bottom:6px;">19° CLUB Console</h2>
+      <p style="color:var(--muted); font-size:13px; margin-bottom:16px;">Sign in with admin mobile number & password.</p>
       <form id="loginForm">
-        <div class="field">
-          <label>Mobile Number</label>
-          <input type="tel" id="loginPhone" placeholder="10-digit mobile" required />
-        </div>
-        <div class="field">
-          <label>Password</label>
-          <input type="password" id="loginPassword" placeholder="Password" required />
-        </div>
-        <button class="btn-gold" style="width:100%; justify-content:center;" type="submit">Sign In to Console</button>
-        <p id="loginErr" style="color:#fda4af; font-size:12px; margin-top:10px; margin-bottom:0;"></p>
+        <div class="field"><label>Mobile Number</label><input type="tel" id="loginPhone" required /></div>
+        <div class="field"><label>Password</label><input type="password" id="loginPassword" required /></div>
+        <button class="btn-accent" style="width:100%; justify-content:center;" type="submit">Sign In</button>
+        <p id="loginErr" style="color:#fda4af; font-size:12px; margin-top:10px;"></p>
       </form>
     </div>
   </div>
 
-  <!-- Sidebar -->
   <aside>
-    <div class="brand-row">
-      <div class="brand">19° CLUB<sup>ADMIN</sup></div>
-    </div>
+    <div class="brand">19° CLUB</div>
+    <div class="sec-label">Account & Wallet</div>
+    <button class="nav-btn active" data-view="account"><span>Account Hub</span></button>
+    <button class="nav-btn" data-view="history"><span>History</span></button>
+    <button class="nav-btn" data-view="service"><span>Service Center</span></button>
 
-    <div class="sec-label">Overview</div>
-    <button class="nav-btn active" data-view="dashboard"><span>Dashboard</span></button>
+    <div class="sec-label">Admin Controls</div>
     <button class="nav-btn" data-view="approvals"><span>Approvals</span><span class="badge" id="badgeDep">0</span></button>
-    <button class="nav-btn" data-view="operator"><span>AI Operator</span></button>
-    <button class="nav-btn" data-view="todos"><span>Smart to-dos</span><span class="badge" id="badgeTodo">0</span></button>
-
-    <div class="sec-label">Selling</div>
-    <button class="nav-btn" data-view="pos"><span>Point of Sale</span></button>
-    <button class="nav-btn" data-view="orders"><span>Orders & UTR Logs</span></button>
-    <button class="nav-btn" data-view="quotes"><span>Price quotes</span></button>
-    <button class="nav-btn" data-view="sales"><span>Online sales</span></button>
-
-    <div class="sec-label">Customers</div>
-    <button class="nav-btn" data-view="customers"><span>Customers</span></button>
-    <button class="nav-btn" data-view="loyalty"><span>Loyalty & gift cards</span></button>
-    <button class="nav-btn" data-view="marketing"><span>Marketing</span></button>
-    <button class="nav-btn" data-view="inbox"><span>Inbox</span></button>
-
-    <div class="sec-label">Products & Stock</div>
-    <button class="nav-btn" data-view="products"><span>Products</span></button>
-    <button class="nav-btn" data-view="inventory"><span>Inventory</span></button>
-    <button class="nav-btn" data-view="warehouse"><span>Warehouse</span></button>
-    <button class="nav-btn" data-view="labels"><span>Labels & barcodes</span></button>
-    <button class="nav-btn" data-view="manufacturing"><span>Manufacturing</span></button>
-
-    <div class="sec-label">Buying & Delivery</div>
-    <button class="nav-btn" data-view="purchasing"><span>Purchasing</span></button>
-    <button class="nav-btn" data-view="deliveries"><span>Deliveries & shipping</span></button>
-    <button class="nav-btn" data-view="fleet"><span>Fleet & representatives</span></button>
-
-    <div class="sec-label">Money</div>
     <button class="nav-btn" data-view="withdrawals"><span>Withdrawals</span><span class="badge" id="badgeWd">0</span></button>
-    <button class="nav-btn" data-view="settings"><span>Settings</span></button>
+    <button class="nav-btn" data-view="utr"><span>Bank UTR Logs</span></button>
+    <button class="nav-btn" data-view="customers"><span>Customers</span></button>
+    <button class="nav-btn" data-view="settings"><span>Payment & UPI</span></button>
 
     <div style="margin-top:auto; padding-top:12px;">
-      <button class="btn-ghost" id="logoutBtn" style="width:100%; justify-content:center;">Logout</button>
+      <button class="btn-ghost" id="logoutBtn" style="width:100%; justify-content:center;">Log out</button>
     </div>
   </aside>
 
-  <!-- Main -->
   <main>
     <header>
-      <div class="hdr-left"><span id="hdrSection">Dashboard</span></div>
-      <div class="search-wrap">
-        <input id="globalSearch" placeholder="Search everything..." />
-        <span class="kbd">⌘K</span>
-      </div>
-      <div style="display:flex; align-items:center; gap:8px;">
+      <strong id="hdrTitle" style="font-size:13px;">Account Hub</strong>
+      <div class="search-wrap"><input id="globalSearch" placeholder="Search UTR, phone, UPI..." /></div>
+      <div style="display:flex; gap:8px; align-items:center;">
         <button class="btn-ghost" id="resyncBtn">↻ Resync</button>
         <span class="pill pending" id="adminPhonePill">Admin</span>
-        <div class="avatar" id="avatarInitials">AD</div>
       </div>
     </header>
 
     <div class="content">
-      <!-- Dashboard -->
-      <section id="view-dashboard">
-        <div class="page-head">
-          <div><h1>Dashboard</h1><p>Live automated SMS webhook, deposit approvals, and payouts.</p></div>
+      <!-- Account Hub (Screenshot functions) -->
+      <section id="view-account">
+        <div class="wallet-bar">
+          <div>
+            <div style="font-size:12px; color:var(--muted);">Total balance</div>
+            <div style="font-size:28px; font-weight:800;" id="walletBal">₹0.00</div>
+          </div>
           <div style="display:flex; gap:8px;">
-            <button class="btn-ghost" onclick="openShortcuts()">Keyboard shortcuts</button>
-            <button class="btn-gold" onclick="switchView('approvals')">Open Approvals</button>
+            <button class="btn-ghost" onclick="resyncAll()">↻ Refresh</button>
+            <button class="btn-accent" onclick="switchView('approvals')">Enter wallet / Approvals</button>
           </div>
         </div>
+
+        <div class="quick-grid">
+          <button class="quick-btn" onclick="switchView('settings')"><strong>ARWallet</strong><div style="font-size:11.5px; color:var(--muted);">UPI receiver</div></button>
+          <button class="quick-btn" onclick="switchView('approvals')"><strong>Deposit</strong><div style="font-size:11.5px; color:var(--muted);">Approve UTR</div></button>
+          <button class="quick-btn" onclick="switchView('withdrawals')"><strong>Withdraw</strong><div style="font-size:11.5px; color:var(--muted);">Payout queue</div></button>
+          <button class="quick-btn" onclick="toast('VIP status active for admin')"><strong>VIP</strong><div style="font-size:11.5px; color:var(--muted);">Tier perks</div></button>
+        </div>
+
         <div class="stats">
           <div class="stat"><div class="k">Pending Deposits</div><div class="v" id="sPendingDep">0</div></div>
           <div class="stat"><div class="k">Flagged Deposits</div><div class="v" id="sFlaggedDep">0</div></div>
           <div class="stat"><div class="k">Pending Withdrawals</div><div class="v" id="sPendingWd">0</div></div>
           <div class="stat"><div class="k">Logged UTRs</div><div class="v" id="sUtrCount">0</div></div>
         </div>
-        <div class="table-wrap" id="dashTableWrap"></div>
+
+        <div class="menu-list">
+          <button class="menu-row" onclick="switchView('history')"><span>Game History</span><span class="pill">View</span></button>
+          <button class="menu-row" onclick="switchView('history')"><span>Transaction History</span><span class="pill">Ledger</span></button>
+          <button class="menu-row" onclick="switchView('approvals')"><span>Deposit History</span><span class="badge" id="menuDepBadge">0</span></button>
+          <button class="menu-row" onclick="switchView('withdrawals')"><span>Withdraw History</span><span class="badge" id="menuWdBadge">0</span></button>
+          <button class="menu-row" onclick="switchView('utr')"><span>Notifications & UTR Alerts</span><span class="pill flagged" id="menuFlagBadge">0</span></button>
+          <button class="menu-row" onclick="toast('Gifts & Top-Up Coupons managed in admin')"><span>Gifts & My Top-Up Coupons</span><span>›</span></button>
+          <button class="menu-row" onclick="switchView('customers')"><span>Game Statistics & Users</span><span>›</span></button>
+          <button class="menu-row" onclick="toggleLang()"><span>Language</span><span id="langLabel" style="color:var(--muted);">English ›</span></button>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:700; margin-bottom:10px;">Service center</div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button class="btn-ghost" onclick="switchView('settings')">Settings</button>
+            <button class="btn-ghost" onclick="switchView('service')">Feedback</button>
+            <button class="btn-ghost" onclick="switchView('service')">Announcement</button>
+            <button class="btn-ghost" onclick="switchView('service')">Customer Service</button>
+            <button class="btn-ghost" onclick="switchView('service')">Beginner's Guide</button>
+            <button class="btn-ghost" onclick="switchView('service')">About us</button>
+          </div>
+        </div>
       </section>
 
       <!-- Approvals -->
       <section id="view-approvals" class="hidden">
-        <div class="page-head">
-          <div><h1>Approvals</h1><p>Approve pending/flagged deposits after verifying bank receipt. Double-credit is blocked on server.</p></div>
-        </div>
+        <h1 style="margin-bottom:6px;">Deposit Approvals</h1>
         <div class="subtabs" id="depTabs">
           <button class="subtab active" data-status="pending">Pending</button>
           <button class="subtab" data-status="flagged">Flagged</button>
           <button class="subtab" data-status="approved">Approved</button>
           <button class="subtab" data-status="rejected">Rejected</button>
         </div>
-        <div class="toolbar">
-          <input class="filter-input" id="depSearch" placeholder="Search phone or UTR..." />
-          <div class="toolbar-right">
-            <button class="btn-ghost" onclick="toggleDepCol()">Columns</button>
-            <button class="btn-ghost" onclick="exportDepositsCsv()">↓ Export CSV</button>
-            <button class="btn-gold" onclick="loadDeposits()">↻ Refresh</button>
-          </div>
-        </div>
         <div class="table-wrap" id="depTableWrap"></div>
       </section>
 
       <!-- Withdrawals -->
       <section id="view-withdrawals" class="hidden">
-        <div class="page-head">
-          <div><h1>Withdrawals</h1><p>Mark payouts as Paid after sending UPI, or Reject to auto-refund wallet balance.</p></div>
-        </div>
+        <h1 style="margin-bottom:6px;">Withdrawals</h1>
         <div class="subtabs" id="wdTabs">
           <button class="subtab active" data-status="pending">Pending</button>
           <button class="subtab" data-status="paid">Paid</button>
           <button class="subtab" data-status="rejected">Rejected</button>
         </div>
-        <div class="toolbar">
-          <input class="filter-input" id="wdSearch" placeholder="Search phone or UPI..." />
-          <div class="toolbar-right">
-            <button class="btn-ghost" onclick="exportWithdrawalsCsv()">↓ Export CSV</button>
-            <button class="btn-gold" onclick="loadWithdrawals()">↻ Refresh</button>
-          </div>
-        </div>
         <div class="table-wrap" id="wdTableWrap"></div>
       </section>
 
-      <!-- Orders & UTR Logs -->
-      <section id="view-orders" class="hidden">
-        <div class="page-head">
-          <div><h1>Orders & UTR Logs</h1><p>Incoming SMS UTRs captured by iOS Shortcut and matched deposits.</p></div>
-          <button class="btn-gold" onclick="loadUtrLogs()">↻ Refresh</button>
-        </div>
-        <div class="table-wrap" id="utrTableWrap"></div>
-      </section>
+      <!-- UTR Logs -->
+      <section id="view-utr" class="hidden"><h1 style="margin-bottom:10px;">Bank UTR Logs</h1><div class="table-wrap" id="utrTableWrap"></div></section>
 
       <!-- Customers -->
-      <section id="view-customers" class="hidden">
-        <div class="page-head">
-          <div><h1>Customers</h1><p>Registered accounts, roles, and wallet balances.</p></div>
-          <button class="btn-gold" onclick="loadCustomers()">↻ Refresh</button>
-        </div>
-        <div class="table-wrap" id="custTableWrap"></div>
-      </section>
+      <section id="view-customers" class="hidden"><h1 style="margin-bottom:10px;">Customers</h1><div class="table-wrap" id="custTableWrap"></div></section>
 
-      <!-- AI Operator -->
-      <section id="view-operator" class="hidden">
-        <div class="page-head"><div><h1>AI Operator</h1><p>Webhook auto-matching status & diagnostics.</p></div></div>
-        <div class="card">
-          <p style="font-size:13px; line-height:1.7;">
-            Endpoint: <code style="color:var(--gold);">POST /api/webhooks/upi-credit</code><br/>
-            Header: <code style="color:var(--gold);">x-shortcut-secret</code><br/>
-            Idempotency: Active via <code>approve_deposit_tx</code>
-          </p>
-        </div>
-      </section>
+      <!-- History -->
+      <section id="view-history" class="hidden"><h1 style="margin-bottom:10px;">Game & Transaction History</h1><div class="table-wrap" id="histTableWrap"></div></section>
 
-      <!-- Smart to-dos -->
-      <section id="view-todos" class="hidden">
-        <div class="page-head"><div><h1>Smart to-dos</h1><p>Pending deposits, flagged UTRs, and payout queues.</p></div></div>
-        <div class="table-wrap" id="todoTableWrap"></div>
-      </section>
-
-      <!-- Inbox -->
-      <section id="view-inbox" class="hidden">
-        <div class="page-head"><div><h1>Inbox</h1><p>Flagged & unmatched payment alerts.</p></div></div>
-        <div class="table-wrap" id="inboxTableWrap"></div>
-      </section>
-
-      <!-- Price Quotes -->
-      <section id="view-quotes" class="hidden">
-        <div class="page-head"><div><h1>Price quotes</h1><p>Live deposit fee & payable amount calculator.</p></div></div>
-        <div class="card">
-          <div class="field"><label>Base Credit Amount (₹)</label><input type="number" id="qAmt" value="100" /></div>
-          <p id="qOut" style="font-size:14px; color:var(--gold);"></p>
-        </div>
-      </section>
-
-      <!-- Generic Operations Views -->
-      <section id="view-pos" class="hidden"><div class="page-head"><div><h1>Point of Sale</h1><p>Use Approvals for verified UTR credit.</p></div></div><div class="card"><button class="btn-gold" onclick="switchView('approvals')">Go to Approvals</button></div></section>
-      <section id="view-sales" class="hidden"><div class="page-head"><div><h1>Online sales</h1><p>Approved deposit & withdrawal summary.</p></div></div><div class="table-wrap" id="salesTableWrap"></div></section>
-      <section id="view-loyalty" class="hidden"><div class="page-head"><div><h1>Loyalty & gift cards</h1><p>Bonus & promo rules.</p></div></div><div class="card"><p style="color:var(--muted); font-size:13px;">Standard deposit fee policy active in Settings.</p></div></section>
-      <section id="view-marketing" class="hidden"><div class="page-head"><div><h1>Marketing</h1><p>Campaign & referral tracking.</p></div></div><div class="card"><p style="color:var(--muted); font-size:13px;">No active promotions scheduled.</p></div></section>
-      <section id="view-products" class="hidden"><div class="page-head"><div><h1>Products</h1><p>Wallet credit packs & tiers.</p></div></div><div class="table-wrap"><table><thead><tr><th>Pack</th><th>Base</th><th>Status</th></tr></thead><tbody><tr><td>Starter Pack</td><td>₹100</td><td><span class="pill approved">Active</span></td></tr><tr><td>Club Pack</td><td>₹500</td><td><span class="pill approved">Active</span></td></tr></tbody></table></div></section>
-      <section id="view-inventory" class="hidden"><div class="page-head"><div><h1>Inventory</h1><p>UTR log buffer & reconciliation.</p></div></div><div class="card"><button class="btn-gold" onclick="switchView('orders')">Open UTR Logs</button></div></section>
-      <section id="view-warehouse" class="hidden"><div class="page-head"><div><h1>Warehouse</h1><p>Supabase PostgreSQL primary store.</p></div></div><div class="card"><p style="color:var(--muted); font-size:13px;">Connected via backend service role.</p></div></section>
-      <section id="view-labels" class="hidden"><div class="page-head"><div><h1>Labels & barcodes</h1><p>UPI QR receiver configuration.</p></div></div><div class="card"><button class="btn-gold" onclick="switchView('settings')">Configure UPI</button></div></section>
-      <section id="view-manufacturing" class="hidden"><div class="page-head"><div><h1>Manufacturing</h1><p>RPC transaction ledger.</p></div></div><div class="card"><p style="color:var(--muted); font-size:13px;">approve_deposit_tx & request_withdrawal_tx active.</p></div></section>
-      <section id="view-purchasing" class="hidden"><div class="page-head"><div><h1>Purchasing</h1><p>Incoming deposits feed.</p></div></div><div class="card"><button class="btn-gold" onclick="switchView('approvals')">View Deposits</button></div></section>
-      <section id="view-deliveries" class="hidden"><div class="page-head"><div><h1>Deliveries & shipping</h1><p>Outgoing UPI payouts queue.</p></div></div><div class="card"><button class="btn-gold" onclick="switchView('withdrawals')">View Withdrawals</button></div></section>
-      <section id="view-fleet" class="hidden"><div class="page-head"><div><h1>Fleet & representatives</h1><p>iOS Shortcut SMS relay device.</p></div></div><div class="card"><p style="color:var(--muted); font-size:13px;">Ensure Automation is ON and Confirm Before Run is OFF.</p></div></section>
-
-      <!-- Settings (Exact Reference Layout) -->
+      <!-- Payment & UPI Settings -->
       <section id="view-settings" class="hidden">
-        <div class="page-head">
-          <div>
-            <h1>Settings</h1>
-            <p>Users and roles, company, payment settings, webhook security, and system controls. Passwords are handled by the secure sign-in service and are never shown here.</p>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn-ghost" onclick="openShortcuts()">Keyboard shortcuts</button>
-            <button class="btn-ghost" onclick="resyncAll()">↻ Resync System Roles</button>
-            <button class="btn-gold" onclick="openRoleModal()">+ New Role</button>
-          </div>
+        <h1 style="margin-bottom:10px;">Payment & UPI Settings</h1>
+        <div class="card">
+          <form id="paymentForm">
+            <div class="field"><label>Receiver UPI ID</label><input id="pUpiId" required /></div>
+            <div class="field"><label>Payee Name</label><input id="pPayee" required /></div>
+            <div class="field"><label>Fee Rate (0.02 = 2%)</label><input type="number" step="0.001" min="0" max="0.15" id="pFee" required /></div>
+            <div class="field"><label>Active</label><select id="pActive"><option value="true">Active</option><option value="false">Paused</option></select></div>
+            <button class="btn-accent" type="submit">Save Settings</button>
+          </form>
         </div>
+      </section>
 
-        <div class="subtabs" id="setTabs">
-          <button class="subtab" data-stab="users">Users</button>
-          <button class="subtab active" data-stab="roles">Roles & Permissions</button>
-          <button class="subtab" data-stab="api">API Center</button>
-          <button class="subtab" data-stab="payment">Payment & UPI</button>
-          <button class="subtab" data-stab="webhook">Webhook & SMS</button>
-          <button class="subtab" data-stab="security">Security</button>
-        </div>
-
-        <div id="stab-roles">
-          <div class="toolbar">
-            <input class="filter-input" id="roleSearch" placeholder="Search by name" />
-            <div class="toolbar-right">
-              <button class="btn-ghost" onclick="resyncAll()">↻ Resync System Roles</button>
-              <button class="btn-gold" onclick="openRoleModal()">+ New Role</button>
-              <button class="btn-ghost" onclick="exportRolesCsv()">↓ Export CSV</button>
-              <button class="btn-ghost" onclick="toggleRoleCols()">Columns</button>
-            </div>
-          </div>
-          <div class="table-wrap" id="rolesTableWrap"></div>
-        </div>
-
-        <div id="stab-users" class="hidden"><div class="table-wrap" id="setUsersWrap"></div></div>
-
-        <div id="stab-api" class="hidden">
-          <div class="card">
-            <div class="field"><label>Webhook Endpoint</label><input id="apiWhUrl" readonly /></div>
-            <div class="field"><label>Auth Header</label><input value="x-shortcut-secret" readonly /></div>
-          </div>
-        </div>
-
-        <div id="stab-payment" class="hidden">
-          <div class="card">
-            <form id="paymentForm">
-              <div class="field"><label>Receiver UPI ID</label><input id="pUpiId" placeholder="name@bank" required /></div>
-              <div class="field"><label>Payee Name</label><input id="pPayee" placeholder="19 Club" required /></div>
-              <div class="grid-2">
-                <div class="field"><label>Fee Rate (e.g. 0.02 = 2%)</label><input type="number" step="0.001" min="0" max="0.15" id="pFee" required /></div>
-                <div class="field"><label>Status</label><select id="pActive"><option value="true">Active</option><option value="false">Paused</option></select></div>
-              </div>
-              <button class="btn-gold" type="submit">Save Payment Settings</button>
-            </form>
-          </div>
-        </div>
-
-        <div id="stab-webhook" class="hidden">
-          <div class="card">
-            <p style="font-size:13px; color:var(--muted); line-height:1.6;">
-              iOS Shortcut listens for bank SMS containing <strong>Credit</strong> and POSTs JSON with <code>source</code> and <code>message</code>.
-            </p>
-          </div>
-        </div>
-
-        <div id="stab-security" class="hidden">
-          <div class="card">
-            <p style="font-size:13px; color:var(--muted); line-height:1.6;">
-              Admin routes require JWT + <code>role === 'admin'</code>. Timing-safe secret comparison protects webhooks.
-            </p>
-          </div>
+      <!-- Service Center -->
+      <section id="view-service" class="hidden">
+        <h1 style="margin-bottom:10px;">Service Center</h1>
+        <div class="card">
+          <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">iOS Shortcut SMS relay: Automation ON, Confirm Before Run OFF, header <code>x-shortcut-secret</code>.</p>
+          <form id="fbForm">
+            <div class="field"><label>Internal Note / Announcement</label><textarea rows="3" id="fbText" placeholder="Write note..."></textarea></div>
+            <button class="btn-accent" type="submit">Save Note</button>
+          </form>
         </div>
       </section>
     </div>
   </main>
-
-  <!-- Modals -->
-  <div class="modal-bg" id="shortcutsModal" onclick="if(event.target===this)closeShortcuts()">
-    <div class="modal">
-      <h3 style="margin-bottom:10px;">Keyboard Shortcuts</h3>
-      <p style="font-size:13px; color:var(--muted); line-height:1.9;">
-        <strong>Ctrl/⌘ + K</strong> — Focus global search<br/>
-        <strong>Esc</strong> — Close modal
-      </p>
-      <div style="margin-top:14px; text-align:right;"><button class="btn-gold" onclick="closeShortcuts()">Close</button></div>
-    </div>
-  </div>
-
-  <div class="modal-bg" id="roleModal" onclick="if(event.target===this)closeRoleModal()">
-    <div class="modal">
-      <h3 style="margin-bottom:12px;">New Role</h3>
-      <form id="roleForm">
-        <div class="field"><label>Role Name</label><input id="rName" required placeholder="Support Lead" /></div>
-        <div class="field"><label>Description</label><input id="rDesc" required placeholder="View deposits & UTR logs" /></div>
-        <div class="field"><label>Permissions</label><input id="rPerms" value="Read Deposits" /></div>
-        <div style="display:flex; justify-content:flex-end; gap:8px;">
-          <button type="button" class="btn-ghost" onclick="closeRoleModal()">Cancel</button>
-          <button type="submit" class="btn-gold">Add Role</button>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <div class="toast" id="toast"></div>
 
   <script>
     const TOKEN_KEY = 'club19_admin_token';
     let token = localStorage.getItem(TOKEN_KEY) || '';
-    let depStatus = 'pending', wdStatus = 'pending';
-    let deposits = [], withdrawals = [], utrLogs = [], usersList = [];
-    let showDepCreated = true, showRoleLimit = true, feeRateCache = 0.02;
-
-    let rolesList = [
-      { role: 'Owner', desc: '—', type: 'System', perms: 'All', discount: '—', limit: 'Unlimited' },
-      { role: 'Administrator', desc: '—', type: 'System', perms: 'Payments & Users', discount: '—', limit: 'Unlimited' },
-      { role: 'Webhook (iOS)', desc: 'SMS UTR relay', type: 'System', perms: 'Auto-Match', discount: '—', limit: 'API Only' },
-      { role: 'Member', desc: '—', type: 'User', perms: 'Self Wallet', discount: '—', limit: 'Own Account' }
-    ];
-
+    let depStatus = 'pending', wdStatus = 'pending', lang = 'en';
+    let deposits = [], withdrawals = [], utrLogs = [];
     const $ = (id) => document.getElementById(id);
-    $('apiWhUrl').value = `${location.origin}/api/webhooks/upi-credit`;
 
     function toast(msg, err = false) {
-      const el = $('toast');
-      el.textContent = msg;
-      el.style.borderColor = err ? '#f43f5e' : '#f472b6';
-      el.style.display = 'block';
-      clearTimeout(window._tt);
-      window._tt = setTimeout(() => (el.style.display = 'none'), 3400);
+      const el = $('toast'); el.textContent = msg;
+      el.style.borderColor = err ? '#f43f5e' : '#f472b6'; el.style.display = 'block';
+      clearTimeout(window._tt); window._tt = setTimeout(() => (el.style.display = 'none'), 3200);
     }
-
     async function api(url, opts = {}) {
-      const res = await fetch(url, {
-        ...opts,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(opts.headers || {})
-        }
-      });
+      const res = await fetch(url, { ...opts, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opts.headers || {}) } });
       const data = await res.json().catch(() => ({}));
-      if ((res.status === 401 || res.status === 403) && url !== '/api/auth/login') {
-        localStorage.removeItem(TOKEN_KEY); token = '';
-        $('loginOverlay').classList.remove('hidden');
-      }
+      if ((res.status === 401 || res.status === 403) && url !== '/api/auth/login') { localStorage.removeItem(TOKEN_KEY); token = ''; $('loginOverlay').classList.remove('hidden'); }
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       return data;
     }
+    const fmt = (d) => d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 
-    function fmt(d) {
-      if (!d) return '—';
-      return new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-    }
-
-    function csvDownload(name, rows) {
-      if (!rows.length) return toast('No rows to export', true);
-      const keys = Object.keys(rows[0]);
-      const lines = [keys.join(','), ...rows.map(r => keys.map(k => `"${String(r[k] ?? '').replace(/"/g, '""')}"`).join(','))];
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
-      a.download = name;
-      a.click();
-    }
-
-    function updateQuote() {
-      const amt = Number($('qAmt').value || 0);
-      const fee = Number((amt * feeRateCache).toFixed(2));
-      $('qOut').textContent = `Credit: ₹${amt.toFixed(2)} | Fee (${(feeRateCache*100).toFixed(1)}%): ₹${fee.toFixed(2)} | Total: ₹${(amt+fee).toFixed(2)}`;
-    }
-    $('qAmt').addEventListener('input', updateQuote);
-
-    function switchView(view) {
-      document.querySelectorAll('aside .nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    function switchView(v) {
+      document.querySelectorAll('aside .nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
       document.querySelectorAll('main .content > section').forEach(s => s.classList.add('hidden'));
-      const sec = $(`view-${view}`);
-      if (sec) sec.classList.remove('hidden');
-      $('hdrSection').textContent = view.charAt(0).toUpperCase() + view.slice(1);
-      if (view === 'approvals') loadDeposits();
-      if (view === 'withdrawals') loadWithdrawals();
-      if (view === 'orders') loadUtrLogs();
-      if (view === 'customers') loadCustomers();
-      if (view === 'quotes') updateQuote();
-      if (view === 'settings') { renderRoles(); loadPaymentSettings(); }
-      if (view === 'dashboard') resyncAll();
+      $(`view-${v}`)?.classList.remove('hidden');
+      $('hdrTitle').textContent = v.toUpperCase();
+      if (v === 'approvals') loadDeposits();
+      if (v === 'withdrawals') loadWithdrawals();
+      if (v === 'utr') loadUtrLogs();
+      if (v === 'customers') loadCustomers();
+      if (v === 'settings') loadPaymentSettings();
     }
-
     document.querySelectorAll('aside .nav-btn').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+    document.querySelectorAll('#depTabs .subtab').forEach(t => t.addEventListener('click', () => { document.querySelectorAll('#depTabs .subtab').forEach(x=>x.classList.remove('active')); t.classList.add('active'); depStatus=t.dataset.status; loadDeposits(); }));
+    document.querySelectorAll('#wdTabs .subtab').forEach(t => t.addEventListener('click', () => { document.querySelectorAll('#wdTabs .subtab').forEach(x=>x.classList.remove('active')); t.classList.add('active'); wdStatus=t.dataset.status; loadWithdrawals(); }));
 
-    document.querySelectorAll('#depTabs .subtab').forEach(t => t.addEventListener('click', () => {
-      document.querySelectorAll('#depTabs .subtab').forEach(x => x.classList.remove('active'));
-      t.classList.add('active'); depStatus = t.dataset.status; loadDeposits();
-    }));
+    function toggleLang() { lang = lang === 'en' ? 'hi' : 'en'; $('langLabel').textContent = lang === 'en' ? 'English ›' : 'Hinglish ›'; toast(lang === 'en' ? 'Language: English' : 'Language: Hinglish'); }
 
-    document.querySelectorAll('#wdTabs .subtab').forEach(t => t.addEventListener('click', () => {
-      document.querySelectorAll('#wdTabs .subtab').forEach(x => x.classList.remove('active'));
-      t.classList.add('active'); wdStatus = t.dataset.status; loadWithdrawals();
-    }));
-
-    document.querySelectorAll('#setTabs .subtab').forEach(t => t.addEventListener('click', () => {
-      document.querySelectorAll('#setTabs .subtab').forEach(x => x.classList.remove('active'));
-      t.classList.add('active');
-      const st = t.dataset.stab;
-      ['users','roles','api','payment','webhook','security'].forEach(k => $(`stab-${k}`).classList.toggle('hidden', k !== st));
-      if (st === 'payment') loadPaymentSettings();
-      if (st === 'users') loadCustomers();
-    }));
+    async function safeGet(url) {
+      try { return await api(url); } catch (e) { toast(e.message, true); return null; }
+    }
 
     async function loadDeposits() {
-      try {
-        const d = await api(`/api/admin/deposits?status=${encodeURIComponent(depStatus)}`);
-        deposits = d.deposits || [];
-        renderDeposits('depTableWrap', deposits);
-      } catch (e) { toast(`Deposits error: ${e.message}`, true); }
+      const d = await safeGet(`/api/admin/deposits?status=${encodeURIComponent(depStatus)}`);
+      if (!d) return;
+      deposits = d.deposits || [];
+      const q = ($('globalSearch').value || '').trim().toLowerCase();
+      const rows = deposits.filter(x => !q || String(x.utr||'').toLowerCase().includes(q) || String(x.phone||'').toLowerCase().includes(q));
+      $('depTableWrap').innerHTML = rows.length ? `<table><thead><tr><th>Phone</th><th>Amount</th><th>UTR</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>${
+        rows.map(x=>`<tr><td>${x.phone||'—'}</td><td><strong>₹${Number(x.amount||0).toFixed(2)}</strong></td><td style="font-family:monospace;">${x.utr||'—'}</td><td><span class="pill ${x.status}">${x.status}</span></td><td>${fmt(x.created_at)}</td><td>${(x.status==='pending'||x.status==='flagged')?`<button class="btn-ok" onclick="actDep('${x.id}','approve')">Approve</button> <button class="btn-no" onclick="actDep('${x.id}','reject')">Reject</button>`:'Done'}</td></tr>`).join('')
+      }</tbody></table>` : `<div style="padding:24px;text-align:center;color:var(--muted);">No deposits.</div>`;
     }
-
-    function renderDeposits(target, list) {
-      const q = ($('depSearch').value || $('globalSearch').value || '').trim().toLowerCase();
-      const rows = list.filter(x => !q || String(x.utr||'').toLowerCase().includes(q) || String(x.phone||'').toLowerCase().includes(q));
-      if (!rows.length) return $(target).innerHTML = `<div style="padding:26px;text-align:center;color:var(--muted);">No deposits.</div>`;
-      $(target).innerHTML = `<table><thead><tr><th>Phone</th><th>Amount</th><th>UTR</th><th>Status</th>${showDepCreated?'<th>Created</th>':''}<th>Actions</th></tr></thead><tbody>${
-        rows.map(x => `<tr>
-          <td>${x.phone || '—'}</td>
-          <td><strong>₹${Number(x.amount||0).toFixed(2)}</strong></td>
-          <td style="font-family:monospace;">${x.utr || '—'}</td>
-          <td><span class="pill ${x.status}">${x.status}</span></td>
-          ${showDepCreated?`<td>${fmt(x.created_at)}</td>`:''}
-          <td>${(x.status==='pending'||x.status==='flagged')
-            ? `<button class="btn-ok" onclick="actDep('${x.id}','approve')">Approve</button> <button class="btn-no" onclick="actDep('${x.id}','reject')">Reject</button>`
-            : `<span style="color:var(--muted);">Done</span>`}</td>
-        </tr>`).join('')
-      }</tbody></table>`;
-    }
-
     async function actDep(id, action) {
-      if (!confirm(`${action.toUpperCase()} this deposit?`)) return;
-      try {
-        await api(`/api/admin/deposits/${id}/${action}`, { method: 'POST' });
-        toast(`Deposit ${action}d`);
-        await resyncAll();
-      } catch (e) { toast(e.message, true); }
+      if (!confirm(`${action.toUpperCase()} deposit?`)) return;
+      try { await api(`/api/admin/deposits/${id}/${action}`, { method: 'POST' }); toast(`Deposit ${action}d`); await resyncAll(); } catch (e) { toast(e.message, true); }
     }
 
     async function loadWithdrawals() {
-      try {
-        const d = await api(`/api/admin/withdrawals?status=${encodeURIComponent(wdStatus)}`);
-        withdrawals = d.withdrawals || [];
-        renderWithdrawals();
-      } catch (e) { toast(`Withdrawals error: ${e.message}`, true); }
-    }
-
-    function renderWithdrawals() {
-      const q = ($('wdSearch').value || $('globalSearch').value || '').trim().toLowerCase();
+      const d = await safeGet(`/api/admin/withdrawals?status=${encodeURIComponent(wdStatus)}`);
+      if (!d) return;
+      withdrawals = d.withdrawals || [];
+      const q = ($('globalSearch').value || '').trim().toLowerCase();
       const rows = withdrawals.filter(x => !q || String(x.payout_upi||'').toLowerCase().includes(q) || String(x.phone||'').toLowerCase().includes(q));
-      if (!rows.length) return $('wdTableWrap').innerHTML = `<div style="padding:26px;text-align:center;color:var(--muted);">No withdrawals.</div>`;
-      $('wdTableWrap').innerHTML = `<table><thead><tr><th>Phone</th><th>Amount</th><th>Payout UPI</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>${
-        rows.map(x => `<tr>
-          <td>${x.phone || '—'}</td>
-          <td><strong>₹${Number(x.amount||0).toFixed(2)}</strong></td>
-          <td style="font-family:monospace;">${x.payout_upi || '—'}</td>
-          <td><span class="pill ${x.status}">${x.status}</span></td>
-          <td>${fmt(x.created_at)}</td>
-          <td>${x.status==='pending'
-            ? `<button class="btn-ok" onclick="actWd('${x.id}','paid')">Mark Paid</button> <button class="btn-no" onclick="actWd('${x.id}','reject')">Reject & Refund</button>`
-            : `<span style="color:var(--muted);">Done</span>`}</td>
-        </tr>`).join('')
-      }</tbody></table>`;
+      $('wdTableWrap').innerHTML = rows.length ? `<table><thead><tr><th>Phone</th><th>Amount</th><th>UPI</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>${
+        rows.map(x=>`<tr><td>${x.phone||'—'}</td><td><strong>₹${Number(x.amount||0).toFixed(2)}</strong></td><td style="font-family:monospace;">${x.payout_upi||'—'}</td><td><span class="pill ${x.status}">${x.status}</span></td><td>${fmt(x.created_at)}</td><td>${x.status==='pending'?`<button class="btn-ok" onclick="actWd('${x.id}','paid')">Mark Paid</button> <button class="btn-no" onclick="actWd('${x.id}','reject')">Reject</button>`:'Done'}</td></tr>`).join('')
+      }</tbody></table>` : `<div style="padding:24px;text-align:center;color:var(--muted);">No withdrawals.</div>`;
     }
-
     async function actWd(id, action) {
-      if (!confirm(`${action.toUpperCase()} this withdrawal?`)) return;
-      try {
-        await api(`/api/admin/withdrawals/${id}/${action}`, { method: 'POST' });
-        toast(`Withdrawal ${action}`);
-        await resyncAll();
-      } catch (e) { toast(e.message, true); }
+      if (!confirm(`${action.toUpperCase()} withdrawal?`)) return;
+      try { await api(`/api/admin/withdrawals/${id}/${action}`, { method: 'POST' }); toast(`Withdrawal ${action}`); await resyncAll(); } catch (e) { toast(e.message, true); }
     }
 
     async function loadUtrLogs() {
-      try {
-        const d = await api('/api/admin/utr-logs');
-        utrLogs = d.logs || [];
-        $('sUtrCount').textContent = utrLogs.length;
-        $('utrTableWrap').innerHTML = utrLogs.length
-          ? `<table><thead><tr><th>UTR</th><th>Amount</th><th>Source</th><th>Matched Deposit</th><th>Time</th></tr></thead><tbody>${
-              utrLogs.map(r => `<tr><td style="font-family:monospace;">${r.utr}</td><td>₹${Number(r.amount||0).toFixed(2)}</td><td>${r.source||'—'}</td><td style="font-family:monospace;">${r.matched_deposit_id||'NULL'}</td><td>${fmt(r.created_at)}</td></tr>`).join('')
-            }</tbody></table>`
-          : `<div style="padding:26px;text-align:center;color:var(--muted);">No UTR logs.</div>`;
-      } catch (e) { toast(e.message, true); }
+      const d = await safeGet('/api/admin/utr-logs'); if (!d) return;
+      utrLogs = d.logs || []; $('sUtrCount').textContent = utrLogs.length;
+      $('utrTableWrap').innerHTML = utrLogs.length ? `<table><thead><tr><th>UTR</th><th>Amount</th><th>Source</th><th>Matched</th><th>Time</th></tr></thead><tbody>${
+        utrLogs.map(r=>`<tr><td style="font-family:monospace;">${r.utr}</td><td>₹${Number(r.amount||0).toFixed(2)}</td><td>${r.source||'—'}</td><td>${r.matched_deposit_id||'NULL'}</td><td>${fmt(r.created_at)}</td></tr>`).join('')
+      }</tbody></table>` : `<div style="padding:24px;text-align:center;color:var(--muted);">No UTR logs.</div>`;
     }
 
     async function loadCustomers() {
-      try {
-        const d = await api('/api/admin/users');
-        usersList = d.users || [];
-        const html = usersList.length
-          ? `<table><thead><tr><th>Phone</th><th>Role</th><th>Balance</th><th>Created</th></tr></thead><tbody>${
-              usersList.map(u => `<tr><td>${u.phone}</td><td><span class="pill ${u.role==='admin'?'pending':''}">${u.role}</span></td><td><strong>₹${Number(u.balance||0).toFixed(2)}</strong></td><td>${fmt(u.created_at)}</td></tr>`).join('')
-            }</tbody></table>`
-          : `<div style="padding:26px;text-align:center;color:var(--muted);">No users.</div>`;
-        $('custTableWrap').innerHTML = html;
-        $('setUsersWrap').innerHTML = html;
-      } catch (e) { toast(e.message, true); }
-    }
-
-    function renderRoles() {
-      const q = ($('roleSearch').value || '').trim().toLowerCase();
-      const list = rolesList.filter(r => !q || r.role.toLowerCase().includes(q));
-      $('rolesTableWrap').innerHTML = `<table><thead><tr><th>Role</th><th>Description</th><th>Type</th><th>Permissions</th><th>Employee Discount</th>${showRoleLimit?'<th>Max Discount</th>':''}</tr></thead><tbody>${
-        list.map(r => `<tr><td>${r.role}</td><td>${r.desc}</td><td><span class="pill">${r.type}</span></td><td>${r.perms}</td><td>${r.discount}</td>${showRoleLimit?`<td>${r.limit}</td>`:''}</tr>`).join('')
-      }</tbody></table>`;
+      const d = await safeGet('/api/admin/users'); if (!d) return;
+      const list = d.users || [];
+      $('custTableWrap').innerHTML = list.length ? `<table><thead><tr><th>Phone</th><th>Role</th><th>Balance</th><th>Created</th></tr></thead><tbody>${
+        list.map(u=>`<tr><td>${u.phone}</td><td><span class="pill ${u.role==='admin'?'pending':''}">${u.role}</span></td><td><strong>₹${Number(u.balance||0).toFixed(2)}</strong></td><td>${fmt(u.created_at)}</td></tr>`).join('')
+      }</tbody></table>` : `<div style="padding:24px;text-align:center;color:var(--muted);">No users.</div>`;
     }
 
     async function loadPaymentSettings() {
-      try {
-        const d = await api('/api/admin/payment-settings');
-        const s = d.settings || {};
-        feeRateCache = Number(s.fee_rate ?? 0.02);
-        $('pUpiId').value = s.upi_id || '';
-        $('pPayee').value = s.payee_name || '19 Club';
-        $('pFee').value = feeRateCache;
-        $('pActive').value = String(s.is_active !== false);
-        updateQuote();
-      } catch (e) { toast(e.message, true); }
+      const d = await safeGet('/api/admin/payment-settings'); if (!d?.settings) return;
+      $('pUpiId').value = d.settings.upi_id || ''; $('pPayee').value = d.settings.payee_name || '19 Club';
+      $('pFee').value = d.settings.fee_rate ?? 0.02; $('pActive').value = String(d.settings.is_active !== false);
     }
-
     $('paymentForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        await api('/api/admin/payment-settings', {
-          method: 'POST',
-          body: JSON.stringify({
-            upi_id: $('pUpiId').value.trim(),
-            payee_name: $('pPayee').value.trim(),
-            fee_rate: Number($('pFee').value),
-            is_active: $('pActive').value === 'true'
-          })
-        });
-        feeRateCache = Number($('pFee').value);
-        updateQuote();
+        await api('/api/admin/payment-settings', { method: 'POST', body: JSON.stringify({ upi_id: $('pUpiId').value.trim(), payee_name: $('pPayee').value.trim(), fee_rate: Number($('pFee').value), is_active: $('pActive').value === 'true' }) });
         toast('Payment settings saved');
       } catch (err) { toast(err.message, true); }
     });
+    $('fbForm').addEventListener('submit', (e) => { e.preventDefault(); toast('Note saved locally'); });
 
     async function resyncAll() {
-      try {
-        const [pDep, fDep, aDep, pWd, logs] = await Promise.all([
-          api('/api/admin/deposits?status=pending'),
-          api('/api/admin/deposits?status=flagged'),
-          api('/api/admin/deposits?status=approved'),
-          api('/api/admin/withdrawals?status=pending'),
-          api('/api/admin/utr-logs')
-        ]);
-        const pd = pDep.deposits || [], fd = fDep.deposits || [], ad = aDep.deposits || [], pw = pWd.withdrawals || [];
-        utrLogs = logs.logs || [];
-        $('sPendingDep').textContent = pd.length;
-        $('sFlaggedDep').textContent = fd.length;
-        $('sPendingWd').textContent = pw.length;
-        $('sUtrCount').textContent = utrLogs.length;
-        $('badgeDep').textContent = pd.length;
-        $('badgeWd').textContent = pw.length;
-        $('badgeTodo').textContent = pd.length + fd.length + pw.length;
-        renderDeposits('dashTableWrap', pd.slice(0, 8));
-        $('salesTableWrap').innerHTML = ad.length
-          ? `<table><thead><tr><th>Phone</th><th>Amount</th><th>UTR</th><th>Approved</th></tr></thead><tbody>${
-              ad.map(x => `<tr><td>${x.phone||'—'}</td><td><strong>₹${Number(x.amount||0).toFixed(2)}</strong></td><td style="font-family:monospace;">${x.utr||'—'}</td><td>${fmt(x.reviewed_at||x.created_at)}</td></tr>`).join('')
-            }</tbody></table>`
-          : `<div style="padding:26px;text-align:center;color:var(--muted);">No approved deposits yet.</div>`;
-        $('todoTableWrap').innerHTML = (pd.concat(fd).length)
-          ? `<table><thead><tr><th>Type</th><th>Phone</th><th>Amount</th><th>UTR</th><th>Status</th></tr></thead><tbody>${
-              pd.concat(fd).map(x => `<tr><td>Deposit</td><td>${x.phone||'—'}</td><td>₹${x.amount}</td><td>${x.utr||'—'}</td><td><span class="pill ${x.status}">${x.status}</span></td></tr>`).join('')
-            }</tbody></table>`
-          : `<div style="padding:26px;text-align:center;color:var(--muted);">No pending items.</div>`;
-        $('inboxTableWrap').innerHTML = fd.length
-          ? `<table><thead><tr><th>Phone</th><th>Amount</th><th>UTR</th><th>Status</th></tr></thead><tbody>${
-              fd.map(x => `<tr><td>${x.phone||'—'}</td><td>₹${x.amount}</td><td>${x.utr||'—'}</td><td><span class="pill flagged">flagged</span></td></tr>`).join('')
-            }</tbody></table>`
-          : `<div style="padding:26px;text-align:center;color:var(--muted);">No flagged alerts.</div>`;
-        if (!$('view-approvals').classList.contains('hidden')) await loadDeposits();
-        if (!$('view-withdrawals').classList.contains('hidden')) await loadWithdrawals();
-      } catch (e) { toast(e.message, true); }
+      const [me, pDep, fDep, aDep, pWd, logs] = await Promise.all([
+        safeGet('/api/me'), safeGet('/api/admin/deposits?status=pending'), safeGet('/api/admin/deposits?status=flagged'),
+        safeGet('/api/admin/deposits?status=approved'), safeGet('/api/admin/withdrawals?status=pending'), safeGet('/api/admin/utr-logs')
+      ]);
+      if (me?.user) { $('walletBal').textContent = `₹${Number(me.user.balance||0).toFixed(2)}`; $('adminPhonePill').textContent = me.user.phone; }
+      const pd = pDep?.deposits||[], fd = fDep?.deposits||[], ad = aDep?.deposits||[], pw = pWd?.withdrawals||[], lg = logs?.logs||[];
+      $('sPendingDep').textContent = pd.length; $('sFlaggedDep').textContent = fd.length; $('sPendingWd').textContent = pw.length; $('sUtrCount').textContent = lg.length;
+      $('badgeDep').textContent = pd.length; $('badgeWd').textContent = pw.length;
+      $('menuDepBadge').textContent = pd.length; $('menuWdBadge').textContent = pw.length; $('menuFlagBadge').textContent = fd.length;
+      const hist = ad.map(x=>`<tr><td>Deposit</td><td>${x.phone||'—'}</td><td>₹${Number(x.amount||0).toFixed(2)}</td><td><span class="pill approved">approved</span></td><td>${fmt(x.created_at)}</td></tr>`).join('');
+      $('histTableWrap').innerHTML = hist ? `<table><thead><tr><th>Type</th><th>Phone</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead><tbody>${hist}</tbody></table>` : `<div style="padding:24px;text-align:center;color:var(--muted);">No history yet.</div>`;
+      if (!$('view-approvals').classList.contains('hidden')) loadDeposits();
+      if (!$('view-withdrawals').classList.contains('hidden')) loadWithdrawals();
     }
-
-    function toggleDepCol() { showDepCreated = !showDepCreated; renderDeposits('depTableWrap', deposits); }
-    function toggleRoleCols() { showRoleLimit = !showRoleLimit; renderRoles(); }
-    function exportDepositsCsv() { csvDownload(`deposits-${depStatus}.csv`, deposits.map(x => ({ phone:x.phone||'', amount:x.amount, utr:x.utr||'', status:x.status, created_at:x.created_at }))); }
-    function exportWithdrawalsCsv() { csvDownload(`withdrawals-${wdStatus}.csv`, withdrawals.map(x => ({ phone:x.phone||'', amount:x.amount, payout_upi:x.payout_upi||'', status:x.status, created_at:x.created_at }))); }
-    function exportRolesCsv() { csvDownload('roles.csv', rolesList); }
-    function openShortcuts() { $('shortcutsModal').classList.add('open'); }
-    function closeShortcuts() { $('shortcutsModal').classList.remove('open'); }
-    function openRoleModal() { $('roleModal').classList.add('open'); }
-    function closeRoleModal() { $('roleModal').classList.remove('open'); }
-
-    $('roleForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      rolesList.push({ role: $('rName').value.trim(), desc: $('rDesc').value.trim(), type: 'Custom', perms: $('rPerms').value.trim(), discount: '—', limit: 'Custom' });
-      renderRoles(); closeRoleModal(); toast('Role added');
-    });
 
     $('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault(); $('loginErr').textContent = '';
       try {
-        const d = await api('/api/auth/login', {
-          method: 'POST',
-          body: JSON.stringify({ phone: $('loginPhone').value.trim(), password: $('loginPassword').value })
-        });
+        const d = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ phone: $('loginPhone').value.trim(), password: $('loginPassword').value }) });
         if (d.user?.role !== 'admin') throw new Error('Admin role required');
-        token = d.token; localStorage.setItem(TOKEN_KEY, token);
-        $('adminPhonePill').textContent = d.user.phone;
-        $('avatarInitials').textContent = String(d.user.phone).slice(-2);
-        $('loginOverlay').classList.add('hidden');
-        await resyncAll();
+        token = d.token; localStorage.setItem(TOKEN_KEY, token); $('loginOverlay').classList.add('hidden'); await resyncAll();
       } catch (err) { $('loginErr').textContent = err.message; }
     });
-
     $('logoutBtn').addEventListener('click', () => { localStorage.removeItem(TOKEN_KEY); token = ''; $('loginOverlay').classList.remove('hidden'); });
     $('resyncBtn').addEventListener('click', resyncAll);
-    $('roleSearch').addEventListener('input', renderRoles);
-    $('depSearch').addEventListener('input', () => renderDeposits('depTableWrap', deposits));
-    $('wdSearch').addEventListener('input', renderWithdrawals);
-    $('globalSearch').addEventListener('input', () => {
-      if (!$('view-approvals').classList.contains('hidden')) renderDeposits('depTableWrap', deposits);
-      if (!$('view-withdrawals').classList.contains('hidden')) renderWithdrawals();
-    });
-
-    window.addEventListener('keydown', (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('globalSearch').focus(); }
-      if (e.key === 'Escape') { closeShortcuts(); closeRoleModal(); }
-    });
+    $('globalSearch').addEventListener('input', () => { if (!$('view-approvals').classList.contains('hidden')) loadDeposits(); if (!$('view-withdrawals').classList.contains('hidden')) loadWithdrawals(); });
 
     (async function boot() {
       if (!token) return;
-      try {
-        const me = await api('/api/me');
-        if (me.user?.role !== 'admin') throw new Error('Not admin');
-        $('adminPhonePill').textContent = me.user.phone;
-        $('avatarInitials').textContent = String(me.user.phone).slice(-2);
-        $('loginOverlay').classList.add('hidden');
-        await resyncAll();
-      } catch (_) { localStorage.removeItem(TOKEN_KEY); token = ''; }
+      const me = await safeGet('/api/me');
+      if (me?.user?.role === 'admin') { $('loginOverlay').classList.add('hidden'); await resyncAll(); }
     })();
   </script>
 </body>
