@@ -581,12 +581,23 @@ async function handleShortcutUtrWebhook(req, res) {
       return res.status(401).json({ ok: false, error: 'Unauthorized webhook' });
     }
 
-    const rawUtr = req.body?.utr ?? req.body?.utr_number ?? '';
-    const rawAmount = req.body?.amount ?? req.body?.paid_amount ?? '';
+    const rawText = String(req.body?.message || req.body?.sms || req.body?.text || '');
+    const rawUtr = req.body?.utr ?? req.body?.utr_number ?? (rawText.match(/\b\d{12}\b/)?.[0] || '');
+    const rawAmount =
+      req.body?.amount ??
+      req.body?.paid_amount ??
+      (rawText.match(/(?:rs\.?|inr|₹)\s*([0-9]+(?:\.[0-9]{1,2})?)/i)?.[1] || '');
+
     const utr = normalizeUtr(rawUtr);
     const paidAmount = parseAmount(rawAmount);
 
-    console.log('[Webhook] Incoming:', { rawUtr, rawAmount, utr, paidAmount, source: req.body?.source });
+    console.log('[Webhook] Incoming:', {
+      rawUtr,
+      rawAmount,
+      utr,
+      paidAmount,
+      source: req.body?.source || 'ios_shortcut'
+    });
 
     if (!/^\d{12}$/.test(utr) || !Number.isFinite(paidAmount) || paidAmount <= 0) {
       return res.status(400).json({
