@@ -911,6 +911,10 @@ app.post('/api/admin/withdrawals/:id/reject', requireAdmin, async (req, res) => 
   }
 });
 
+app.get('/admin', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/admin.html'));
+});
+
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/index.html'));
 });
