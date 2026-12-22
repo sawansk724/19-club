@@ -28,7 +28,6 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-// Trust Render's reverse proxy so express-rate-limit reads X-Forwarded-For safely
 app.set('trust proxy', 1);
 
 app.use(cors());
@@ -579,24 +578,31 @@ async function handleShortcutUtrWebhook(req, res) {
       return res.status(401).json({ ok: false, error: 'Unauthorized webhook' });
     }
 
-    const rawText = String(req.body?.message || req.body?.sms || req.body?.text || '');
-    const rawUtr = req.body?.utr ?? req.body?.utr_number ?? (rawText.match(/\b\d{12}\b/)?.[0] || '');
+    const body = {};
+    if (req.body && typeof req.body === 'object') {
+      for (const [k, v] of Object.entries(req.body)) {
+        body[String(k).trim().toLowerCase()] = v;
+      }
+    }
+
+    const rawText = String(body.message || body.sms || body.text || '');
+    const rawUtr = body.utr ?? body.utr_number ?? (rawText.match(/\b\d{12}\b/)?.[0] || '');
     const rawAmount =
-      req.body?.amount ??
-      req.body?.paid_amount ??
+      body.amount ??
+      body.paid_amount ??
       (rawText.match(/(?:rs\.?|inr|₹)\s*([0-9]+(?:\.[0-9]{1,2})?)/i)?.[1] || '');
 
     const utr = normalizeUtr(rawUtr);
     const paidAmount = parseAmount(rawAmount);
 
     console.log('[Webhook] Incoming:', {
-      rawBody: req.body,
+      rawBody: body,
       rawText,
       rawUtr,
       rawAmount,
       utr,
       paidAmount,
-      source: req.body?.source || 'ios_shortcut'
+      source: body.source || 'ios_shortcut'
     });
 
     if (!/^\d{12}$/.test(utr) || !Number.isFinite(paidAmount) || paidAmount <= 0) {
@@ -610,7 +616,7 @@ async function handleShortcutUtrWebhook(req, res) {
     const { error: logErr } = await supabase
       .from('bank_utr_logs')
       .upsert(
-        { utr, amount: paidAmount, source: String(req.body?.source || 'ios_shortcut') },
+        { utr, amount: paidAmount, source: String(body.source || 'ios_shortcut') },
         { onConflict: 'utr', ignoreDuplicates: true }
       );
     if (logErr) throw logErr;
