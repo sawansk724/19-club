@@ -33,6 +33,13 @@ app.set('trust proxy', 1);
 
 app.use(cors());
 app.use(express.json());
+app.use((err, req, res, next) => {
+  if (err && (err.type === 'entity.parse.failed' || err.status === 400)) {
+    console.error('[BodyParser] Invalid JSON on', req.originalUrl, ':', err.message);
+    return res.status(400).json({ ok: false, error: 'Invalid JSON body' });
+  }
+  return next(err);
+});
 app.use(express.static(path.join(__dirname, '../frontend')));
 
 let club19DevRound = null;
@@ -60,6 +67,13 @@ function timingSafeEqualStr(a, b) {
 
 function normalizeUtr(raw) {
   return String(raw || '').replace(/\D/g, '').slice(0, 12);
+}
+
+function parseAmount(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+  const cleaned = String(raw || '').replace(/[^0-9.]/g, '');
+  if (!cleaned) return NaN;
+  return Number(cleaned);
 }
 
 function unwrapRpcResult(data) {
@@ -453,7 +467,7 @@ app.get('/api/deposits/quote', requireAuth, async (req, res) => {
 
 async function handleDepositCreate(req, res) {
   try {
-    const amount = Number(req.body.amount);
+    const amount = parseAmount(req.body.amount);
     const utr = normalizeUtr(req.body.utr || req.body.utr_number || '');
 
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -483,7 +497,6 @@ async function handleDepositCreate(req, res) {
       throw error;
     }
 
-    // Check if iOS Shortcut already logged this UTR
     if (utr) {
       const { data: utrLog } = await supabase
         .from('bank_utr_logs')
@@ -566,7 +579,7 @@ async function handleShortcutUtrWebhook(req, res) {
     }
 
     const utr = normalizeUtr(req.body?.utr);
-    const paidAmount = Number(req.body?.amount);
+    const paidAmount = parseAmount(req.body?.amount);
 
     if (!/^\d{12}$/.test(utr) || !Number.isFinite(paidAmount) || paidAmount <= 0) {
       return res.status(400).json({ ok: false, error: 'Invalid UTR or paid amount' });
@@ -642,7 +655,7 @@ app.post('/api/webhooks/upi-credit', handleShortcutUtrWebhook);
 
 app.post('/api/withdrawals', requireAuth, walletLimiter, async (req, res) => {
   try {
-    const amount = Number(req.body.amount);
+    const amount = parseAmount(req.body.amount);
     const payout_upi = String(req.body.payout_upi || '').trim();
 
     if (!Number.isFinite(amount) || amount <= 0) {
