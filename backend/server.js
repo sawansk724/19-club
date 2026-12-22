@@ -433,7 +433,6 @@ app.get('/api/me', requireAuth, async (req, res) => {
   }
 });
 
-// --- Dynamic Deposit Quote (1-Click Account Switch + Fee Breakdown) ---
 app.get('/api/deposits/quote', requireAuth, async (req, res) => {
   try {
     const amount = Number(req.query.amount);
@@ -569,7 +568,6 @@ app.get('/api/deposits/:id/status', requireAuth, async (req, res) => {
   }
 });
 
-// --- iOS Shortcut / Notification Bridge Webhook (logs UTR + auto-approves matching pending deposit) ---
 async function handleShortcutUtrWebhook(req, res) {
   try {
     if (!UPI_WEBHOOK_SECRET) {
@@ -592,6 +590,8 @@ async function handleShortcutUtrWebhook(req, res) {
     const paidAmount = parseAmount(rawAmount);
 
     console.log('[Webhook] Incoming:', {
+      rawBody: req.body,
+      rawText,
       rawUtr,
       rawAmount,
       utr,
@@ -744,7 +744,6 @@ app.put('/api/admin/settings', requireAdmin, async (req, res) => {
   }
 });
 
-// --- Admin: 1-Click Payment Account Switch (payment_settings) ---
 app.get('/api/admin/payment-settings', requireAdmin, async (_req, res) => {
   try {
     const settings = await getActivePaymentSettings();
