@@ -66,14 +66,17 @@ function timingSafeEqualStr(a, b) {
 }
 
 function normalizeUtr(raw) {
+  if (Array.isArray(raw)) raw = raw[0];
   return String(raw || '').replace(/\D/g, '').slice(0, 12);
 }
 
 function parseAmount(raw) {
+  if (Array.isArray(raw)) raw = raw[0];
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
   const cleaned = String(raw || '').replace(/[^0-9.]/g, '');
   if (!cleaned) return NaN;
-  return Number(cleaned);
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : NaN;
 }
 
 function unwrapRpcResult(data) {
@@ -578,11 +581,19 @@ async function handleShortcutUtrWebhook(req, res) {
       return res.status(401).json({ ok: false, error: 'Unauthorized webhook' });
     }
 
-    const utr = normalizeUtr(req.body?.utr);
-    const paidAmount = parseAmount(req.body?.amount);
+    const rawUtr = req.body?.utr ?? req.body?.utr_number ?? '';
+    const rawAmount = req.body?.amount ?? req.body?.paid_amount ?? '';
+    const utr = normalizeUtr(rawUtr);
+    const paidAmount = parseAmount(rawAmount);
+
+    console.log('[Webhook] Incoming:', { rawUtr, rawAmount, utr, paidAmount, source: req.body?.source });
 
     if (!/^\d{12}$/.test(utr) || !Number.isFinite(paidAmount) || paidAmount <= 0) {
-      return res.status(400).json({ ok: false, error: 'Invalid UTR or paid amount' });
+      return res.status(400).json({
+        ok: false,
+        error: 'Invalid UTR or paid amount',
+        received: { utr: rawUtr, amount: rawAmount }
+      });
     }
 
     const { error: logErr } = await supabase
