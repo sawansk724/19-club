@@ -14,7 +14,9 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'change_this_secret';
 const DEV_MONITOR_KEY = String(process.env.DEV_MONITOR_KEY || '').trim();
-const UPI_WEBHOOK_SECRET = String(process.env.UPI_WEBHOOK_SECRET || '').trim();
+const UPI_WEBHOOK_SECRET = String(
+  process.env.UPI_WEBHOOK_SECRET || process.env.SHORTCUT_WEBHOOK_SECRET || ''
+).trim();
 
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
   console.error('[Server] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in backend/.env');
@@ -25,6 +27,9 @@ const supabase = createClient(
   process.env.SUPABASE_URL.replace(/\/rest\/v1\/?$/, ''),
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
+
+// Trust Render's reverse proxy so express-rate-limit reads X-Forwarded-For safely
+app.set('trust proxy', 1);
 
 app.use(cors());
 app.use(express.json());
@@ -51,6 +56,14 @@ function timingSafeEqualStr(a, b) {
   const bufB = Buffer.from(String(b), 'utf8');
   if (bufA.length !== bufB.length) return false;
   return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function normalizeUtr(raw) {
+  return String(raw || '').replace(/\D/g, '').slice(0, 12);
+}
+
+function unwrapRpcResult(data) {
+  return Array.isArray(data) ? (data[0] || null) : (data || null);
 }
 
 async function getActivePaymentSettings() {
@@ -170,6 +183,53 @@ function requireAdmin(req, res, next) {
       return res.status(500).json({ error: 'Server error' });
     }
   });
+}
+
+async function tryAutoMatchDeposit({ deposit, utrLog }) {
+  if (!deposit || !utrLog) return { matched: false };
+  if (deposit.status === 'approved') return { matched: true, already_approved: true };
+  if (deposit.status === 'rejected') return { matched: false, reason: 'rejected' };
+
+  const settings = await getActivePaymentSettings();
+  const expectedBase = Number(deposit.amount);
+  const expectedWithFee = Number((expectedBase + Number((expectedBase * settings.fee_rate).toFixed(2))).toFixed(2));
+  const paidAmount = Number(utrLog.amount);
+
+  const amountMatches =
+    Math.abs(expectedBase - paidAmount) <= 0.01 ||
+    Math.abs(expectedWithFee - paidAmount) <= 0.01;
+
+  if (!amountMatches) {
+    await supabase
+      .from('deposits')
+      .update({ status: 'flagged' })
+      .eq('id', deposit.id)
+      .eq('status', 'pending');
+
+    return {
+      matched: false,
+      flagged: true,
+      expectedBase,
+      expectedWithFee,
+      paidAmount
+    };
+  }
+
+  const { data: rpcData, error: rpcErr } = await supabase.rpc('approve_deposit_tx', {
+    p_deposit_id: deposit.id,
+    p_admin_id: null
+  });
+  if (rpcErr) throw rpcErr;
+
+  await supabase
+    .from('bank_utr_logs')
+    .update({ matched_deposit_id: deposit.id })
+    .eq('utr', utrLog.utr);
+
+  return {
+    matched: true,
+    result: unwrapRpcResult(rpcData)
+  };
 }
 
 app.get('/favicon.ico', (_req, res) => res.status(204).end());
@@ -394,7 +454,7 @@ app.get('/api/deposits/quote', requireAuth, async (req, res) => {
 async function handleDepositCreate(req, res) {
   try {
     const amount = Number(req.body.amount);
-    const utr = String(req.body.utr || req.body.utr_number || '').replace(/\s+/g, '');
+    const utr = normalizeUtr(req.body.utr || req.body.utr_number || '');
 
     if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ error: 'Invalid deposit amount' });
@@ -423,7 +483,38 @@ async function handleDepositCreate(req, res) {
       throw error;
     }
 
-    return res.status(201).json({ message: 'Deposit submitted for verification', deposit: data });
+    // Check if iOS Shortcut already logged this UTR
+    if (utr) {
+      const { data: utrLog } = await supabase
+        .from('bank_utr_logs')
+        .select('utr, amount, matched_deposit_id')
+        .eq('utr', utr)
+        .maybeSingle();
+
+      if (utrLog && !utrLog.matched_deposit_id) {
+        const match = await tryAutoMatchDeposit({ deposit: data, utrLog });
+        if (match.matched) {
+          const { data: updatedUser } = await supabase
+            .from('users')
+            .select('id, phone, role, balance')
+            .eq('id', req.user.id)
+            .single();
+
+          return res.status(200).json({
+            message: 'Payment auto-verified and balance credited',
+            autoApproved: true,
+            deposit: { ...data, status: 'approved' },
+            user: formatUserPayload(updatedUser)
+          });
+        }
+      }
+    }
+
+    return res.status(201).json({
+      message: 'Deposit submitted for verification',
+      autoApproved: false,
+      deposit: data
+    });
   } catch (err) {
     console.error('[Wallet] Deposit error:', err.message || err);
     return res.status(500).json({ error: 'Deposit submission failed' });
@@ -433,20 +524,67 @@ async function handleDepositCreate(req, res) {
 app.post('/api/deposit', requireAuth, walletLimiter, handleDepositCreate);
 app.post('/api/deposits', requireAuth, walletLimiter, handleDepositCreate);
 
-// --- 0% Fee Automatic Credit Webhook (Phone SMS/Notification Bridge) ---
-app.post('/api/webhooks/upi-credit', async (req, res) => {
+app.get('/api/deposits/:id/status', requireAuth, async (req, res) => {
   try {
-    const incomingSecret = req.get('x-webhook-secret') || '';
-    if (!timingSafeEqualStr(incomingSecret, UPI_WEBHOOK_SECRET)) {
-      return res.status(401).json({ error: 'Unauthorized webhook' });
+    const { data: dep, error } = await supabase
+      .from('deposits')
+      .select('id, user_id, amount, utr, status, created_at, reviewed_at')
+      .eq('id', req.params.id)
+      .eq('user_id', req.user.id)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!dep) return res.status(404).json({ error: 'Deposit not found' });
+
+    let user = null;
+    if (dep.status === 'approved') {
+      const { data: u } = await supabase
+        .from('users')
+        .select('id, phone, role, balance')
+        .eq('id', req.user.id)
+        .single();
+      user = formatUserPayload(u);
     }
 
-    const utr = String(req.body?.utr || '').replace(/\s+/g, '');
+    return res.json({ status: dep.status, deposit: dep, user });
+  } catch (err) {
+    console.error('[Wallet] Deposit status error:', err.message || err);
+    return res.status(500).json({ error: 'Failed to check deposit status' });
+  }
+});
+
+// --- iOS Shortcut / Notification Bridge Webhook (logs UTR + auto-approves matching pending deposit) ---
+async function handleShortcutUtrWebhook(req, res) {
+  try {
+    if (!UPI_WEBHOOK_SECRET) {
+      return res.status(503).json({ ok: false, error: 'Webhook secret not configured' });
+    }
+
+    const incomingSecret = req.get('x-shortcut-secret') || req.get('x-webhook-secret') || '';
+    if (!timingSafeEqualStr(incomingSecret, UPI_WEBHOOK_SECRET)) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized webhook' });
+    }
+
+    const utr = normalizeUtr(req.body?.utr);
     const paidAmount = Number(req.body?.amount);
 
     if (!/^\d{12}$/.test(utr) || !Number.isFinite(paidAmount) || paidAmount <= 0) {
-      return res.status(400).json({ error: 'Invalid UTR or paid amount' });
+      return res.status(400).json({ ok: false, error: 'Invalid UTR or paid amount' });
     }
+
+    const { error: logErr } = await supabase
+      .from('bank_utr_logs')
+      .upsert(
+        { utr, amount: paidAmount, source: String(req.body?.source || 'ios_shortcut') },
+        { onConflict: 'utr', ignoreDuplicates: true }
+      );
+    if (logErr) throw logErr;
+
+    const { data: utrLog } = await supabase
+      .from('bank_utr_logs')
+      .select('utr, amount, matched_deposit_id')
+      .eq('utr', utr)
+      .maybeSingle();
 
     const { data: dep, error: findErr } = await supabase
       .from('deposits')
@@ -456,57 +594,51 @@ app.post('/api/webhooks/upi-credit', async (req, res) => {
 
     if (findErr) throw findErr;
     if (!dep) {
-      return res.status(404).json({ error: 'Matching deposit not found' });
+      return res.status(200).json({
+        ok: true,
+        matched: false,
+        message: 'UTR logged, waiting for matching deposit'
+      });
     }
 
     if (dep.status === 'approved') {
-      return res.status(200).json({ ok: true, already_approved: true, depositId: dep.id });
+      return res.status(200).json({ ok: true, matched: true, already_approved: true, depositId: dep.id });
     }
 
     if (dep.status === 'rejected') {
-      return res.status(409).json({ error: 'Deposit already rejected' });
+      return res.status(409).json({ ok: false, error: 'Deposit already rejected' });
     }
 
-    const settings = await getActivePaymentSettings();
-    const expectedBase = Number(dep.amount);
-    const expectedWithFee = Number((expectedBase + Number((expectedBase * settings.fee_rate).toFixed(2))).toFixed(2));
-    const amountMatches =
-      Math.abs(expectedBase - paidAmount) <= 0.01 ||
-      Math.abs(expectedWithFee - paidAmount) <= 0.01;
+    const match = await tryAutoMatchDeposit({
+      deposit: dep,
+      utrLog: utrLog || { utr, amount: paidAmount, matched_deposit_id: null }
+    });
 
-    if (!amountMatches) {
-      await supabase
-        .from('deposits')
-        .update({ status: 'flagged' })
-        .eq('id', dep.id)
-        .eq('status', 'pending');
-
+    if (match.flagged) {
       return res.status(409).json({
+        ok: false,
         error: 'Amount mismatch; marked as flagged',
-        expectedBase,
-        expectedWithFee,
+        expectedBase: match.expectedBase,
+        expectedWithFee: match.expectedWithFee,
         paidAmount
       });
     }
 
-    const { data: rpcResult, error: rpcErr } = await supabase.rpc('approve_deposit_tx', {
-      p_deposit_id: dep.id,
-      p_admin_id: null
-    });
-
-    if (rpcErr) throw rpcErr;
-
     return res.status(200).json({
       ok: true,
-      credited: true,
+      matched: Boolean(match.matched),
+      credited: Boolean(match.matched),
       depositId: dep.id,
-      result: Array.isArray(rpcResult) ? rpcResult[0] : rpcResult
+      result: match.result || null
     });
   } catch (err) {
-    console.error('[Webhook] UPI auto-credit error:', err.message || err);
-    return res.status(500).json({ error: 'Webhook processing failed' });
+    console.error('[Webhook] UTR auto-credit error:', err.message || err);
+    return res.status(500).json({ ok: false, error: 'Webhook processing failed' });
   }
-});
+}
+
+app.post('/api/webhooks/utr', handleShortcutUtrWebhook);
+app.post('/api/webhooks/upi-credit', handleShortcutUtrWebhook);
 
 app.post('/api/withdrawals', requireAuth, walletLimiter, async (req, res) => {
   try {
@@ -533,7 +665,7 @@ app.post('/api/withdrawals', requireAuth, walletLimiter, async (req, res) => {
       throw error;
     }
 
-    res.status(201).json({ message: 'Withdrawal request submitted', result: data[0] });
+    res.status(201).json({ message: 'Withdrawal request submitted', result: unwrapRpcResult(data) });
   } catch (err) {
     console.error('[Wallet] Withdrawal error:', err.message || err);
     res.status(500).json({ error: 'Withdrawal request failed' });
@@ -628,7 +760,7 @@ app.get('/api/admin/deposits', requireAdmin, async (req, res) => {
     const status = req.query.status || 'pending';
     const { data, error } = await supabase
       .from('deposits')
-      .select('*, users(phone)')
+      .select('*, users(phone, is_demo)')
       .eq('status', status)
       .order('created_at', { ascending: false });
 
@@ -654,7 +786,7 @@ app.post('/api/admin/deposits/:id/approve', requireAdmin, async (req, res) => {
       throw error;
     }
 
-    res.json({ message: 'Deposit approved', result: data[0] });
+    res.json({ message: 'Deposit approved', result: unwrapRpcResult(data) });
   } catch (err) {
     console.error('[Admin] Approve deposit error:', err.message || err);
     res.status(500).json({ error: 'Approval failed' });
@@ -686,7 +818,7 @@ app.get('/api/admin/withdrawals', requireAdmin, async (req, res) => {
     const status = req.query.status || 'pending';
     const { data, error } = await supabase
       .from('withdrawals')
-      .select('*, users(phone)')
+      .select('*, users(phone, is_demo)')
       .eq('status', status)
       .order('created_at', { ascending: false });
 
@@ -732,7 +864,7 @@ app.post('/api/admin/withdrawals/:id/reject', requireAdmin, async (req, res) => 
       throw error;
     }
 
-    res.json({ message: 'Withdrawal rejected and refunded', result: data[0] });
+    res.json({ message: 'Withdrawal rejected and refunded', result: unwrapRpcResult(data) });
   } catch (err) {
     console.error('[Admin] Reject withdrawal error:', err.message || err);
     res.status(500).json({ error: 'Reject/refund failed' });
