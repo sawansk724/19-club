@@ -55,8 +55,8 @@
     musicTimer: null,
     musicStep: 0,
     decks: {
-      1: { amount: 10, state: 'idle', betId: null, betAmount: 0, autoTab: false, autoBet: false, autoCashout: 1.10, cashedMult: 0, busy: false },
-      2: { amount: 10, state: 'idle', betId: null, betAmount: 0, autoTab: false, autoBet: false, autoCashout: 1.10, cashedMult: 0, busy: false }
+      1: { amount: 10, state: 'idle', betId: null, betAmount: 0, autoTab: false, autoBet: false, autoCashout: 1.10, cashedMult: 0, cashedWin: 0, placing: false },
+      2: { amount: 10, state: 'idle', betId: null, betAmount: 0, autoTab: false, autoBet: false, autoCashout: 1.10, cashedMult: 0, cashedWin: 0, placing: false }
     },
 
     init() {
@@ -72,6 +72,7 @@
       if (toast) {
         toast.classList.add('hidden');
         toast.textContent = '';
+        toast.style.display = 'none';
       }
     },
 
@@ -416,11 +417,20 @@
       });
 
       [1, 2].forEach((d) => {
-        document.getElementById(`deck${d}Input`)?.addEventListener('input', (e) => {
+        const input = document.getElementById(`deck${d}Input`);
+        input?.addEventListener('input', (e) => {
           this.decks[d].amount = Math.max(1, Number(e.target.value || 1));
           this.updateDeckUI(d);
         });
-        document.getElementById(`deck${d}ActionBtn`)?.addEventListener('click', () => this.handleDeckAction(d));
+        const btn = document.getElementById(`deck${d}ActionBtn`);
+        if (btn) {
+          btn.style.touchAction = 'manipulation';
+          btn.addEventListener('pointerdown', (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            e.preventDefault();
+            this.handleDeckAction(d);
+          });
+        }
       });
 
       document.querySelectorAll('.ledger-tab[data-ltab]').forEach((tab) => {
@@ -651,6 +661,7 @@
         if (deck.state === 'flying' || deck.state === 'cashed') {
           deck.state = 'idle';
           deck.betId = null;
+          deck.cashedWin = 0;
           this.updateDeckUI(d);
         }
       }
@@ -671,36 +682,46 @@
 
     async handleDeckAction(d) {
       const deck = this.decks[d];
-      if (deck.busy) return;
-      if (deck.state === 'idle') await this.placeDeckBet(d, false);
-      else if (deck.state === 'queued') await this.cancelDeckBet(d);
-      else if (deck.state === 'flying') await this.cashOutDeck(d);
+      if (deck.state === 'queued') {
+        await this.cancelDeckBet(d);
+        return;
+      }
+      if (deck.state === 'flying') {
+        await this.cashOutDeck(d);
+        return;
+      }
+      if (deck.state === 'idle' && !deck.placing) {
+        await this.placeDeckBet(d, false);
+      }
     },
 
     async placeDeckBet(d, silent = false) {
       const user = window.Club19?.state?.user;
-      if (!user) return window.Club19?.showToast?.('Please login first', 'error');
+      if (!user) return;
       const deck = this.decks[d];
       const amount = Number(document.getElementById(`deck${d}Input`)?.value || deck.amount || 10);
-      if (!Number.isFinite(amount) || amount < 1) {
-        if (!silent) window.Club19.showToast('Enter valid bet amount', 'error');
-        return;
-      }
-      if (amount > Number(user.balance || 0)) {
-        if (!silent) window.Club19.showToast('Not enough balance', 'error');
-        return;
-      }
+      if (!Number.isFinite(amount) || amount < 1) return;
+      if (amount > Number(user.balance || 0)) return;
 
-      deck.busy = true;
+      deck.placing = true;
+      const prevBalance = Number(user.balance || 0);
+      // Instant optimistic lock & balance deduct like video_1
+      deck.betAmount = amount;
+      deck.cashedWin = 0;
+      deck.state = this.phase === 'flying' ? 'flying' : 'queued';
+      if (window.Club19?.setUser) {
+        window.Club19.setUser({ ...user, balance: Math.max(0, Number((prevBalance - amount).toFixed(2))) });
+      }
+      this.playBeep(660, 0.06, 'sine');
+      this.updateDeckUI(d);
+
       try {
         const data = await window.Club19.api('/api/game/bet', {
           method: 'POST',
           body: JSON.stringify({ game: 'aviator', mode: this.mode, deck: d, roundId: this.roundId, amount })
         });
-        if (data.user) window.Club19.setUser(data.user);
-        deck.betId = data.bet.id;
-        deck.betAmount = amount;
-        deck.state = this.phase === 'flying' ? 'flying' : 'queued';
+        deck.betId = data.bet?.id || null;
+        if (data.user && window.Club19?.setUser) window.Club19.setUser(data.user);
         if (deck.state === 'flying') {
           this.liveBets.unshift({
             player: `${(window.Club19?.state?.user?.username || 'YOU').slice(0, 4)}***YOU`,
@@ -708,67 +729,76 @@
           });
           this.renderAllBets();
         }
-        this.playBeep(660, 0.06, 'sine');
-        this.updateDeckUI(d);
-      } catch (err) {
-        if (!silent) window.Club19.showToast(err.message, 'error');
+      } catch (_err) {
+        // Revert only if still queued/idle
+        if (deck.state === 'queued') {
+          deck.state = 'idle';
+          deck.betId = null;
+          if (window.Club19?.setUser) window.Club19.setUser({ ...user, balance: prevBalance });
+          this.updateDeckUI(d);
+        }
       } finally {
-        deck.busy = false;
+        deck.placing = false;
       }
     },
 
     async cancelDeckBet(d) {
       const deck = this.decks[d];
-      if (!deck.betId) return;
       const betId = deck.betId;
-      // Instant cut in UI like video_1
+      const refundAmt = Number(deck.betAmount || 0);
+      const user = window.Club19?.state?.user;
+
+      // Instant cut & refund in UI
       deck.state = 'idle';
       deck.betId = null;
-      deck.busy = true;
+      deck.cashedWin = 0;
+      if (user && refundAmt > 0 && window.Club19?.setUser) {
+        window.Club19.setUser({ ...user, balance: Number((Number(user.balance || 0) + refundAmt).toFixed(2)) });
+      }
       this.updateDeckUI(d);
 
-      try {
-        const data = await window.Club19.api('/api/game/cancel-bet', { method: 'POST', body: JSON.stringify({ betId }) });
-        if (data.user) window.Club19.setUser(data.user);
-      } catch (err) {
-        window.Club19?.showToast?.(err.message, 'error');
-      } finally {
-        deck.busy = false;
+      if (betId) {
+        window.Club19.api('/api/game/cancel-bet', { method: 'POST', body: JSON.stringify({ betId }) })
+          .then((data) => {
+            if (data?.user && window.Club19?.setUser) window.Club19.setUser(data.user);
+          })
+          .catch(() => {});
       }
     },
 
     async cashOutDeck(d) {
       const deck = this.decks[d];
-      if (deck.state !== 'flying' || !deck.betId || deck.busy) return;
-      deck.busy = true;
+      if (deck.state !== 'flying') return;
 
       const mult = Number(this.multiplier.toFixed(2));
       const winAmount = Math.round(deck.betAmount * mult * 100) / 100;
       const betId = deck.betId;
+      const user = window.Club19?.state?.user;
 
-      // Silent instant state switch (no profit pop/toast)
+      // Silent inline state update (NO popup/toast)
       this.hideCashoutPop();
       deck.state = 'cashed';
       deck.cashedMult = mult;
+      deck.cashedWin = winAmount;
+      if (user && window.Club19?.setUser) {
+        window.Club19.setUser({ ...user, balance: Number((Number(user.balance || 0) + winAmount).toFixed(2)) });
+      }
+      this.playCashoutSound();
       this.updateDeckUI(d);
 
-      try {
-        const data = await window.Club19.api('/api/game/win', {
-          method: 'POST',
-          body: JSON.stringify({ betId, multiplier: mult })
-        });
-        if (data.user) window.Club19.setUser(data.user);
-        this.playCashoutSound();
-        const mineRow = this.liveBets.find((r) => r.isMine && r.deck === d);
-        if (mineRow) {
-          mineRow.mult = mult;
-          mineRow.win = Number(data.winAmount || winAmount);
-        }
-        this.renderAllBets();
-      } catch (err) {
-        window.Club19?.showToast?.(err.message, 'error');
-      } finally {
-        deck.busy = false;
+      const mineRow = this.liveBets.find((r) => r.isMine && r.deck === d);
+      if (mineRow) {
+        mineRow.mult = mult;
+        mineRow.win = winAmount;
+      }
+      this.renderAllBets();
+
+      if (betId) {
+        window.Club19.api('/api/game/win', { method: 'POST', body: JSON.stringify({ betId, multiplier: mult }) })
+          .then((data) => {
+            if (data?.user && window.Club19?.setUser) window.Club19.setUser(data.user);
+          })
+          .catch(() => {});
       }
     },
 
@@ -789,7 +819,7 @@
         btn.innerHTML = `<span class="act-main">Cash Out</span><span class="act-sub">${liveWin} <span class="act-cur">INR</span></span>`;
       } else if (deck.state === 'cashed') {
         btn.classList.add('state-cashed');
-        btn.innerHTML = `<span class="act-main">Won ${deck.cashedMult.toFixed(2)}x</span><span class="act-sub">+${(deck.betAmount * deck.cashedMult).toFixed(2)} <span class="act-cur">INR</span></span>`;
+        btn.innerHTML = `<span class="act-main">Won ${deck.cashedMult.toFixed(2)}x</span><span class="act-sub">+${Number(deck.cashedWin || 0).toFixed(2)} <span class="act-cur">INR</span></span>`;
       }
     },
 
