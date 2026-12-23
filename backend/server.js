@@ -17,6 +17,7 @@ const DEV_MONITOR_KEY = String(process.env.DEV_MONITOR_KEY || '').trim();
 const UPI_WEBHOOK_SECRET = String(
   process.env.UPI_WEBHOOK_SECRET || process.env.SHORTCUT_WEBHOOK_SECRET || ''
 ).trim();
+const UPI_REGEX = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,32}$/;
 
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
   console.error('[Server] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in backend/.env');
@@ -231,13 +232,7 @@ async function tryAutoMatchDeposit({ deposit, utrLog }) {
       .eq('id', deposit.id)
       .eq('status', 'pending');
 
-    return {
-      matched: false,
-      flagged: true,
-      expectedBase,
-      expectedWithFee,
-      paidAmount
-    };
+    return { matched: false, flagged: true, expectedBase, expectedWithFee, paidAmount };
   }
 
   const { data: rpcData, error: rpcErr } = await supabase.rpc('approve_deposit_tx', {
@@ -251,27 +246,16 @@ async function tryAutoMatchDeposit({ deposit, utrLog }) {
     .update({ matched_deposit_id: deposit.id })
     .eq('utr', utrLog.utr);
 
-  return {
-    matched: true,
-    result: unwrapRpcResult(rpcData)
-  };
+  return { matched: true, result: unwrapRpcResult(rpcData) };
 }
 
 app.get('/favicon.ico', (_req, res) => res.status(204).end());
-
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', service: '19° CLUB' });
-});
+app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: '19° CLUB' }));
 
 app.post('/api/dev/round', (req, res) => {
-  if (!hasPrivateDevAccess(req)) {
-    return res.status(403).json({ ok: false, error: 'Private monitor access denied' });
-  }
-
+  if (!hasPrivateDevAccess(req)) return res.status(403).json({ ok: false, error: 'Private monitor access denied' });
   const crashAt = normalizeCrashValue(req.body?.crashAt);
-  if (crashAt === null) {
-    return res.status(400).json({ ok: false, error: 'Invalid crashAt' });
-  }
+  if (crashAt === null) return res.status(400).json({ ok: false, error: 'Invalid crashAt' });
 
   const base = ensureDevRound('classic');
   const next5 = Array.isArray(req.body?.next5)
@@ -282,9 +266,7 @@ app.post('/api/dev/round', (req, res) => {
   const phase = ['waiting', 'flying', 'crashed'].includes(req.body?.phase) ? req.body.phase : 'waiting';
   const waitEndsAt = Number.isFinite(Number(req.body?.waitEndsAt))
     ? Number(req.body.waitEndsAt)
-    : phase === 'waiting'
-      ? Date.now() + 4200
-      : 0;
+    : phase === 'waiting' ? Date.now() + 4200 : 0;
 
   club19DevRound = {
     roundId,
@@ -300,9 +282,7 @@ app.post('/api/dev/round', (req, res) => {
 });
 
 app.get('/api/dev/round', (req, res) => {
-  if (!hasPrivateDevAccess(req)) {
-    return res.status(403).json({ ok: false, error: 'Private monitor access denied' });
-  }
+  if (!hasPrivateDevAccess(req)) return res.status(403).json({ ok: false, error: 'Private monitor access denied' });
   return res.json({ ok: true, devRound: club19DevRound });
 });
 
@@ -313,7 +293,6 @@ app.post('/api/game/crash-point', (req, res) => {
 
   let crashPoint;
   let next5;
-
   if (club19DevRound && Array.isArray(club19DevRound.next5) && club19DevRound.next5.length === 5) {
     crashPoint = normalizeCrashValue(club19DevRound.next5[0]) ?? generateCrashPoint(mode);
     next5 = [...club19DevRound.next5.slice(1), generateCrashPoint(mode)];
@@ -322,32 +301,22 @@ app.post('/api/game/crash-point', (req, res) => {
     next5 = Array.from({ length: 5 }, () => generateCrashPoint(mode));
   }
 
-  club19DevRound = {
-    roundId,
-    phase: 'waiting',
-    crashAt: crashPoint,
-    waitEndsAt: now + 4200,
-    next5,
-    updatedAt: now
-  };
-
+  club19DevRound = { roundId, phase: 'waiting', crashAt: crashPoint, waitEndsAt: now + 4200, next5, updatedAt: now };
   roundSeedStore.set(roundId, { crashPoint, updatedAt: now });
   if (roundSeedStore.size > 200) {
     const oldestKey = roundSeedStore.keys().next().value;
     roundSeedStore.delete(oldestKey);
   }
-
   return res.json({ ok: true, roundId, crashPoint, next5 });
 });
 
-app.get('/api/settings', async (req, res) => {
+app.get('/api/settings', async (_req, res) => {
   try {
     const { data, error } = await supabase
       .from('app_settings')
       .select('upi_id, qr_note, updated_at')
       .eq('id', 1)
       .single();
-
     if (error) throw error;
     res.json(data);
   } catch (err) {
@@ -360,13 +329,8 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
   try {
     const phone = normalizePhone(req.body.phone);
     const password = String(req.body.password || '');
-
-    if (!/^\d{10}$/.test(phone)) {
-      return res.status(400).json({ error: 'Valid 10-digit mobile number required' });
-    }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
-    }
+    if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: 'Valid 10-digit mobile number required' });
+    if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
 
     const password_hash = await bcrypt.hash(password, 10);
     const { data, error } = await supabase
@@ -376,9 +340,7 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
       .single();
 
     if (error) {
-      if (error.code === '23505') {
-        return res.status(409).json({ error: 'Phone number already registered' });
-      }
+      if (error.code === '23505') return res.status(409).json({ error: 'Phone number already registered' });
       throw error;
     }
 
@@ -394,10 +356,7 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
   try {
     const phone = normalizePhone(req.body.phone);
     const password = String(req.body.password || '');
-
-    if (!/^\d{10}$/.test(phone)) {
-      return res.status(401).json({ error: 'Invalid phone or password' });
-    }
+    if (!/^\d{10}$/.test(phone)) return res.status(401).json({ error: 'Invalid phone or password' });
 
     const { data: user, error } = await supabase
       .from('users')
@@ -405,20 +364,12 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
       .eq('phone', phone)
       .single();
 
-    if (error || !user) {
-      return res.status(401).json({ error: 'Invalid phone or password' });
-    }
-
+    if (error || !user) return res.status(401).json({ error: 'Invalid phone or password' });
     const ok = await bcrypt.compare(password, user.password_hash);
-    if (!ok) {
-      return res.status(401).json({ error: 'Invalid phone or password' });
-    }
+    if (!ok) return res.status(401).json({ error: 'Invalid phone or password' });
 
     const token = jwt.sign({ id: user.id, phone: user.phone, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
-    res.json({
-      token,
-      user: formatUserPayload({ id: user.id, phone: user.phone, role: user.role, balance: user.balance })
-    });
+    res.json({ token, user: formatUserPayload({ id: user.id, phone: user.phone, role: user.role, balance: user.balance }) });
   } catch (err) {
     console.error('[Auth] Login error:', err.message || err);
     res.status(500).json({ error: 'Login failed' });
@@ -432,7 +383,6 @@ app.get('/api/me', requireAuth, async (req, res) => {
       .select('id, phone, role, balance, created_at')
       .eq('id', req.user.id)
       .single();
-
     if (error) throw error;
     res.json({ user: formatUserPayload(data) });
   } catch (err) {
@@ -447,27 +397,17 @@ app.get('/api/deposits/quote', requireAuth, async (req, res) => {
     if (!Number.isFinite(amount) || amount < 10 || amount > 100000) {
       return res.status(400).json({ error: 'Amount must be between 10 and 100000' });
     }
-
     const settings = await getActivePaymentSettings();
-    if (!settings.is_active || !settings.upi_id) {
-      return res.status(503).json({ error: 'Deposits temporarily paused' });
-    }
+    if (!settings.is_active || !settings.upi_id) return res.status(503).json({ error: 'Deposits temporarily paused' });
 
-    const feeRate = settings.fee_rate;
     const credit = Number(amount.toFixed(2));
-    const fee = Number((credit * feeRate).toFixed(2));
+    const fee = Number((credit * settings.fee_rate).toFixed(2));
     const totalToPay = Number((credit + fee).toFixed(2));
     const upiUri = `upi://pay?pa=${encodeURIComponent(settings.upi_id)}&pn=${encodeURIComponent(settings.payee_name)}&am=${encodeURIComponent(totalToPay.toFixed(2))}&cu=INR`;
 
     return res.json({
-      credit,
-      fee,
-      totalToPay,
-      feeRate,
-      upiId: settings.upi_id,
-      payeeName: settings.payee_name,
-      upiUri,
-      expiresInSeconds: 900
+      credit, fee, totalToPay, feeRate: settings.fee_rate,
+      upiId: settings.upi_id, payeeName: settings.payee_name, upiUri, expiresInSeconds: 900
     });
   } catch (err) {
     console.error('[Wallet] Quote error:', err.message || err);
@@ -479,31 +419,15 @@ async function handleDepositCreate(req, res) {
   try {
     const amount = parseAmount(req.body.amount);
     const utr = normalizeUtr(req.body.utr || req.body.utr_number || '');
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Invalid deposit amount' });
+    if (utr && !/^\d{12}$/.test(utr)) return res.status(400).json({ error: 'Enter valid 12-digit UTR number' });
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return res.status(400).json({ error: 'Invalid deposit amount' });
-    }
-    if (utr && !/^\d{12}$/.test(utr)) {
-      return res.status(400).json({ error: 'Enter valid 12-digit UTR number' });
-    }
-
-    const row = {
-      user_id: req.user.id,
-      amount,
-      status: 'pending'
-    };
+    const row = { user_id: req.user.id, amount, status: 'pending' };
     if (utr) row.utr = utr;
 
-    const { data, error } = await supabase
-      .from('deposits')
-      .insert([row])
-      .select('*')
-      .single();
-
+    const { data, error } = await supabase.from('deposits').insert([row]).select('*').single();
     if (error) {
-      if (error.code === '23505') {
-        return res.status(409).json({ error: 'This UTR has already been submitted' });
-      }
+      if (error.code === '23505') return res.status(409).json({ error: 'This UTR has already been submitted' });
       throw error;
     }
 
@@ -533,11 +457,7 @@ async function handleDepositCreate(req, res) {
       }
     }
 
-    return res.status(201).json({
-      message: 'Deposit submitted for verification',
-      autoApproved: false,
-      deposit: data
-    });
+    return res.status(201).json({ message: 'Deposit submitted for verification', autoApproved: false, deposit: data });
   } catch (err) {
     console.error('[Wallet] Deposit error:', err.message || err);
     return res.status(500).json({ error: 'Deposit submission failed' });
@@ -555,20 +475,14 @@ app.get('/api/deposits/:id/status', requireAuth, async (req, res) => {
       .eq('id', req.params.id)
       .eq('user_id', req.user.id)
       .maybeSingle();
-
     if (error) throw error;
     if (!dep) return res.status(404).json({ error: 'Deposit not found' });
 
     let user = null;
     if (dep.status === 'approved') {
-      const { data: u } = await supabase
-        .from('users')
-        .select('id, phone, role, balance')
-        .eq('id', req.user.id)
-        .single();
+      const { data: u } = await supabase.from('users').select('id, phone, role, balance').eq('id', req.user.id).single();
       user = formatUserPayload(u);
     }
-
     return res.json({ status: dep.status, deposit: dep, user });
   } catch (err) {
     console.error('[Wallet] Deposit status error:', err.message || err);
@@ -578,9 +492,7 @@ app.get('/api/deposits/:id/status', requireAuth, async (req, res) => {
 
 async function handleShortcutUtrWebhook(req, res) {
   try {
-    if (!UPI_WEBHOOK_SECRET) {
-      return res.status(503).json({ ok: false, error: 'Webhook secret not configured' });
-    }
+    if (!UPI_WEBHOOK_SECRET) return res.status(503).json({ ok: false, error: 'Webhook secret not configured' });
 
     const incomingSecret = req.get('x-shortcut-secret') || req.get('x-webhook-secret') || '';
     if (!timingSafeEqualStr(incomingSecret, UPI_WEBHOOK_SECRET)) {
@@ -589,88 +501,41 @@ async function handleShortcutUtrWebhook(req, res) {
 
     const body = {};
     if (req.body && typeof req.body === 'object') {
-      for (const [k, v] of Object.entries(req.body)) {
-        body[String(k).trim().toLowerCase()] = v;
-      }
+      for (const [k, v] of Object.entries(req.body)) body[String(k).trim().toLowerCase()] = v;
     }
 
     const rawText = String(body.message || body.sms || body.text || '');
     const rawUtr = body.utr ?? body.utr_number ?? (rawText.match(/\b\d{12}\b/)?.[0] || '');
-    const rawAmount =
-      body.amount ??
-      body.paid_amount ??
-      (rawText.match(/(?:rs\.?|inr|₹)\s*([0-9]+(?:\.[0-9]{1,2})?)/i)?.[1] || '');
+    const rawAmount = body.amount ?? body.paid_amount ?? (rawText.match(/(?:rs\.?|inr|₹)\s*([0-9]+(?:\.[0-9]{1,2})?)/i)?.[1] || '');
 
     const utr = normalizeUtr(rawUtr);
     const paidAmount = parseAmount(rawAmount);
-
     if (!/^\d{12}$/.test(utr) || !Number.isFinite(paidAmount) || paidAmount <= 0) {
-      return res.status(400).json({
-        ok: false,
-        error: 'Invalid UTR or paid amount',
-        received: { utr: rawUtr, amount: rawAmount }
-      });
+      return res.status(400).json({ ok: false, error: 'Invalid UTR or paid amount', received: { utr: rawUtr, amount: rawAmount } });
     }
 
     const { error: logErr } = await supabase
       .from('bank_utr_logs')
-      .upsert(
-        { utr, amount: paidAmount, source: String(body.source || 'ios_shortcut') },
-        { onConflict: 'utr', ignoreDuplicates: true }
-      );
+      .upsert({ utr, amount: paidAmount, source: String(body.source || 'ios_shortcut') }, { onConflict: 'utr', ignoreDuplicates: true });
     if (logErr) throw logErr;
 
-    const { data: utrLog } = await supabase
-      .from('bank_utr_logs')
-      .select('utr, amount, matched_deposit_id')
-      .eq('utr', utr)
-      .maybeSingle();
-
-    const { data: dep, error: findErr } = await supabase
-      .from('deposits')
-      .select('id, user_id, amount, status, utr')
-      .eq('utr', utr)
-      .maybeSingle();
-
+    const { data: utrLog } = await supabase.from('bank_utr_logs').select('utr, amount, matched_deposit_id').eq('utr', utr).maybeSingle();
+    const { data: dep, error: findErr } = await supabase.from('deposits').select('id, user_id, amount, status, utr').eq('utr', utr).maybeSingle();
     if (findErr) throw findErr;
-    if (!dep) {
-      return res.status(200).json({
-        ok: true,
-        matched: false,
-        message: 'UTR logged, waiting for matching deposit'
-      });
-    }
 
-    if (dep.status === 'approved') {
-      return res.status(200).json({ ok: true, matched: true, already_approved: true, depositId: dep.id });
-    }
+    if (!dep) return res.status(200).json({ ok: true, matched: false, message: 'UTR logged, waiting for matching deposit' });
+    if (dep.status === 'approved') return res.status(200).json({ ok: true, matched: true, already_approved: true, depositId: dep.id });
+    if (dep.status === 'rejected') return res.status(409).json({ ok: false, error: 'Deposit already rejected' });
 
-    if (dep.status === 'rejected') {
-      return res.status(409).json({ ok: false, error: 'Deposit already rejected' });
-    }
-
-    const match = await tryAutoMatchDeposit({
-      deposit: dep,
-      utrLog: utrLog || { utr, amount: paidAmount, matched_deposit_id: null }
-    });
-
+    const match = await tryAutoMatchDeposit({ deposit: dep, utrLog: utrLog || { utr, amount: paidAmount, matched_deposit_id: null } });
     if (match.flagged) {
       return res.status(409).json({
-        ok: false,
-        error: 'Amount mismatch; marked as flagged',
-        expectedBase: match.expectedBase,
-        expectedWithFee: match.expectedWithFee,
-        paidAmount
+        ok: false, error: 'Amount mismatch; marked as flagged',
+        expectedBase: match.expectedBase, expectedWithFee: match.expectedWithFee, paidAmount
       });
     }
 
-    return res.status(200).json({
-      ok: true,
-      matched: Boolean(match.matched),
-      credited: Boolean(match.matched),
-      depositId: dep.id,
-      result: match.result || null
-    });
+    return res.status(200).json({ ok: true, matched: Boolean(match.matched), credited: Boolean(match.matched), depositId: dep.id, result: match.result || null });
   } catch (err) {
     console.error('[Webhook] UTR auto-credit error:', err.message || err);
     return res.status(500).json({ ok: false, error: 'Webhook processing failed' });
@@ -682,14 +547,27 @@ app.post('/api/webhooks/upi-credit', handleShortcutUtrWebhook);
 
 app.post('/api/withdrawals', requireAuth, walletLimiter, async (req, res) => {
   try {
-    const amount = parseAmount(req.body.amount);
+    const rawAmt = parseAmount(req.body.amount);
+    const amount = Number.isFinite(rawAmt) ? Number(rawAmt.toFixed(2)) : NaN;
     const payout_upi = String(req.body.payout_upi || '').trim();
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return res.status(400).json({ error: 'Invalid withdrawal amount' });
+    if (!Number.isFinite(amount) || amount < 50 || amount > 100000) {
+      return res.status(400).json({ error: 'Withdrawal amount must be between ₹50 and ₹1,00,000' });
     }
-    if (!payout_upi.includes('@')) {
-      return res.status(400).json({ error: 'Enter a valid UPI ID' });
+    if (!UPI_REGEX.test(payout_upi)) {
+      return res.status(400).json({ error: 'Enter a valid UPI ID (e.g. name@ybl)' });
+    }
+
+    const { data: existingPending, error: pendErr } = await supabase
+      .from('withdrawals')
+      .select('id')
+      .eq('user_id', req.user.id)
+      .eq('status', 'pending')
+      .limit(1);
+
+    if (pendErr) throw pendErr;
+    if (existingPending && existingPending.length > 0) {
+      return res.status(409).json({ error: 'You already have a pending withdrawal request' });
     }
 
     const { data, error } = await supabase.rpc('request_withdrawal_tx', {
@@ -699,16 +577,27 @@ app.post('/api/withdrawals', requireAuth, walletLimiter, async (req, res) => {
     });
 
     if (error) {
-      if (error.message.includes('INSUFFICIENT_BALANCE')) {
-        return res.status(400).json({ error: 'Insufficient wallet balance' });
-      }
+      const msg = String(error.message || '');
+      if (msg.includes('INSUFFICIENT_BALANCE')) return res.status(400).json({ error: 'Insufficient wallet balance' });
+      if (msg.includes('INVALID_AMOUNT')) return res.status(400).json({ error: 'Invalid withdrawal amount' });
       throw error;
     }
 
-    res.status(201).json({ message: 'Withdrawal request submitted', result: unwrapRpcResult(data) });
+    const row = unwrapRpcResult(data);
+    const feeAmount = Number(row?.fee_amount ?? (amount * 0.02).toFixed(2));
+    const payoutAmount = Number(row?.payout_amount ?? (amount - feeAmount).toFixed(2));
+
+    return res.status(201).json({
+      message: 'Withdrawal request submitted and balance locked',
+      withdrawal_id: row?.withdrawal_id || null,
+      remaining_balance: row?.remaining_balance ?? null,
+      requested_amount: amount,
+      fee_amount: feeAmount,
+      payout_amount: payoutAmount
+    });
   } catch (err) {
     console.error('[Wallet] Withdrawal error:', err.message || err);
-    res.status(500).json({ error: 'Withdrawal request failed' });
+    return res.status(500).json({ error: 'Withdrawal request failed' });
   }
 });
 
@@ -718,10 +607,8 @@ app.get('/api/wallet/history', requireAuth, async (req, res) => {
       supabase.from('deposits').select('*').eq('user_id', req.user.id).order('created_at', { ascending: false }).limit(50),
       supabase.from('withdrawals').select('*').eq('user_id', req.user.id).order('created_at', { ascending: false }).limit(50)
     ]);
-
     if (deps.error) throw deps.error;
     if (wds.error) throw wds.error;
-
     res.json({ deposits: deps.data, withdrawals: wds.data });
   } catch (err) {
     console.error('[Wallet] History error:', err.message || err);
@@ -733,14 +620,12 @@ app.put('/api/admin/settings', requireAdmin, async (req, res) => {
   try {
     const upi_id = String(req.body.upi_id || '').trim();
     const qr_note = String(req.body.qr_note || '').trim();
-
     const { data, error } = await supabase
       .from('app_settings')
       .update({ upi_id, qr_note, updated_at: new Date().toISOString() })
       .eq('id', 1)
       .select('*')
       .single();
-
     if (error) throw error;
     res.json({ message: 'Settings updated', settings: data });
   } catch (err) {
@@ -766,26 +651,14 @@ app.post('/api/admin/payment-settings', requireAdmin, async (req, res) => {
     const fee_rate = Number(req.body?.fee_rate ?? 0.02);
     const is_active = req.body?.is_active !== false;
 
-    if (!upi_id || !upi_id.includes('@')) {
-      return res.status(400).json({ error: 'Valid UPI ID required (e.g. name@bank)' });
-    }
-    if (!Number.isFinite(fee_rate) || fee_rate < 0 || fee_rate > 0.15) {
-      return res.status(400).json({ error: 'Fee rate must be between 0 and 0.15' });
-    }
+    if (!UPI_REGEX.test(upi_id)) return res.status(400).json({ error: 'Valid UPI ID required (e.g. name@bank)' });
+    if (!Number.isFinite(fee_rate) || fee_rate < 0 || fee_rate > 0.15) return res.status(400).json({ error: 'Fee rate must be between 0 and 0.15' });
 
     const { data, error } = await supabase
       .from('payment_settings')
-      .upsert({
-        id: 1,
-        upi_id,
-        payee_name,
-        fee_rate,
-        is_active,
-        updated_at: new Date().toISOString()
-      })
+      .upsert({ id: 1, upi_id, payee_name, fee_rate, is_active, updated_at: new Date().toISOString() })
       .select('upi_id, payee_name, fee_rate, is_active, updated_at')
       .single();
-
     if (error) throw error;
     return res.json({ ok: true, message: 'Payment account updated', settings: data });
   } catch (err) {
@@ -799,7 +672,6 @@ app.get('/api/admin/deposits', requireAdmin, async (req, res) => {
     const status = String(req.query.status || 'pending');
     let query = supabase.from('deposits').select('*').order('created_at', { ascending: false }).limit(200);
     if (status !== 'all') query = query.eq('status', status);
-
     const { data, error } = await query;
     if (error) throw error;
     res.json({ deposits: await attachUserPhones(data || []) });
@@ -811,18 +683,11 @@ app.get('/api/admin/deposits', requireAdmin, async (req, res) => {
 
 app.post('/api/admin/deposits/:id/approve', requireAdmin, async (req, res) => {
   try {
-    const { data, error } = await supabase.rpc('approve_deposit_tx', {
-      p_deposit_id: req.params.id,
-      p_admin_id: req.user.id
-    });
-
+    const { data, error } = await supabase.rpc('approve_deposit_tx', { p_deposit_id: req.params.id, p_admin_id: req.user.id });
     if (error) {
-      if (error.message.includes('ALREADY_REVIEWED') || error.message.includes('NOT_FOUND')) {
-        return res.status(400).json({ error: error.message });
-      }
+      if (error.message.includes('ALREADY_REVIEWED') || error.message.includes('NOT_FOUND')) return res.status(400).json({ error: error.message });
       throw error;
     }
-
     res.json({ message: 'Deposit approved', result: unwrapRpcResult(data) });
   } catch (err) {
     console.error('[Admin] Approve deposit error:', err.message || err);
@@ -839,10 +704,7 @@ app.post('/api/admin/deposits/:id/reject', requireAdmin, async (req, res) => {
       .eq('status', 'pending')
       .select('*')
       .single();
-
-    if (error || !data) {
-      return res.status(400).json({ error: 'Deposit not found or already reviewed' });
-    }
+    if (error || !data) return res.status(400).json({ error: 'Deposit not found or already reviewed' });
     res.json({ message: 'Deposit rejected', deposit: data });
   } catch (err) {
     console.error('[Admin] Reject deposit error:', err.message || err);
@@ -855,7 +717,6 @@ app.get('/api/admin/withdrawals', requireAdmin, async (req, res) => {
     const status = String(req.query.status || 'pending');
     let query = supabase.from('withdrawals').select('*').order('created_at', { ascending: false }).limit(200);
     if (status !== 'all') query = query.eq('status', status);
-
     const { data, error } = await query;
     if (error) throw error;
     res.json({ withdrawals: await attachUserPhones(data || []) });
@@ -867,52 +728,49 @@ app.get('/api/admin/withdrawals', requireAdmin, async (req, res) => {
 
 app.post('/api/admin/withdrawals/:id/paid', requireAdmin, async (req, res) => {
   try {
+    const payoutUtr = normalizeUtr(req.body?.payout_utr || req.body?.utr || '');
+    const adminNote = String(req.body?.note || '').trim().slice(0, 200);
+
+    const updatePayload = { status: 'paid', reviewed_by: req.user.id, reviewed_at: new Date().toISOString() };
+    if (payoutUtr) updatePayload.payout_utr = payoutUtr;
+    if (adminNote) updatePayload.admin_note = adminNote;
+
     const { data, error } = await supabase
       .from('withdrawals')
-      .update({ status: 'paid', reviewed_by: req.user.id, reviewed_at: new Date().toISOString() })
+      .update(updatePayload)
       .eq('id', req.params.id)
       .eq('status', 'pending')
       .select('*')
-      .single();
+      .maybeSingle();
 
-    if (error || !data) {
-      return res.status(400).json({ error: 'Withdrawal not found or already reviewed' });
-    }
-    res.json({ message: 'Withdrawal marked as paid', withdrawal: data });
+    if (error) throw error;
+    if (!data) return res.status(409).json({ error: 'Withdrawal already processed or not found' });
+    return res.json({ message: 'Withdrawal marked as paid', withdrawal: data });
   } catch (err) {
     console.error('[Admin] Mark paid error:', err.message || err);
-    res.status(500).json({ error: 'Failed to mark paid' });
+    return res.status(500).json({ error: 'Failed to mark paid' });
   }
 });
 
 app.post('/api/admin/withdrawals/:id/reject', requireAdmin, async (req, res) => {
   try {
-    const { data, error } = await supabase.rpc('reject_withdrawal_tx', {
-      p_withdrawal_id: req.params.id,
-      p_admin_id: req.user.id
-    });
-
+    const { data, error } = await supabase.rpc('reject_withdrawal_tx', { p_withdrawal_id: req.params.id, p_admin_id: req.user.id });
     if (error) {
-      if (error.message.includes('ALREADY_REVIEWED') || error.message.includes('NOT_FOUND')) {
-        return res.status(400).json({ error: error.message });
-      }
+      const msg = String(error.message || '');
+      if (msg.includes('ALREADY_REVIEWED')) return res.status(409).json({ error: 'Withdrawal already reviewed' });
+      if (msg.includes('NOT_FOUND')) return res.status(404).json({ error: 'Withdrawal not found' });
       throw error;
     }
-
-    res.json({ message: 'Withdrawal rejected and refunded', result: unwrapRpcResult(data) });
+    return res.json({ message: 'Withdrawal rejected and refunded', result: unwrapRpcResult(data) });
   } catch (err) {
     console.error('[Admin] Reject withdrawal error:', err.message || err);
-    res.status(500).json({ error: 'Reject/refund failed' });
+    return res.status(500).json({ error: 'Reject/refund failed' });
   }
 });
 
 app.get('/api/admin/utr-logs', requireAdmin, async (_req, res) => {
   try {
-    const { data, error } = await supabase
-      .from('bank_utr_logs')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(200);
+    const { data, error } = await supabase.from('bank_utr_logs').select('*').order('created_at', { ascending: false }).limit(200);
     if (error) throw error;
     res.json({ logs: data || [] });
   } catch (err) {
@@ -923,11 +781,7 @@ app.get('/api/admin/utr-logs', requireAdmin, async (_req, res) => {
 
 app.get('/api/admin/users', requireAdmin, async (_req, res) => {
   try {
-    const { data, error } = await supabase
-      .from('users')
-      .select('id, phone, role, balance, created_at')
-      .order('created_at', { ascending: false })
-      .limit(200);
+    const { data, error } = await supabase.from('users').select('id, phone, role, balance, created_at').order('created_at', { ascending: false }).limit(200);
     if (error) throw error;
     res.json({ users: data || [] });
   } catch (err) {
@@ -936,13 +790,8 @@ app.get('/api/admin/users', requireAdmin, async (_req, res) => {
   }
 });
 
-app.get('/admin', (req, res) => {
-  res.sendFile(path.join(__dirname, '../frontend/admin.html'));
-});
-
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, '../frontend/index.html'));
-});
+app.get('/admin', (_req, res) => res.sendFile(path.join(__dirname, '../frontend/admin.html')));
+app.get('*', (_req, res) => res.sendFile(path.join(__dirname, '../frontend/index.html')));
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`[Server] 19° CLUB running at http://localhost:${PORT}`);

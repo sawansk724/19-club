@@ -26,29 +26,14 @@
         var(--bg);
       color: var(--text); height: 100vh; display: flex; overflow: hidden;
     }
-    @keyframes viewEnter {
-      from { opacity: 0; transform: translateY(8px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-    #loginOverlay {
-      position: fixed; inset: 0; z-index: 999; background: rgba(12,7,11,0.96);
-      display: flex; align-items: center; justify-content: center; padding: 16px;
-    }
+    @keyframes viewEnter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    #loginOverlay { position: fixed; inset: 0; z-index: 999; background: rgba(12,7,11,0.96); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .login-card { width: 100%; max-width: 390px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 28px; }
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    .field input, .field select, .field textarea {
-      width: 100%; background: rgba(15,9,14,0.8); border: 1px solid var(--border); color: var(--text);
-      padding: 10px 12px; border-radius: 10px; font-size: 13px; outline: none;
-    }
-    .btn-accent {
-      background: linear-gradient(135deg, #f472b6, #d946ef); color: #fff; border: none; border-radius: 10px;
-      padding: 8px 13px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-    }
-    .btn-ghost {
-      background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
-      padding: 8px 12px; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-    }
+    .field input, .field select, .field textarea { width: 100%; background: rgba(15,9,14,0.8); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 10px; font-size: 13px; outline: none; }
+    .btn-accent { background: linear-gradient(135deg, #f472b6, #d946ef); color: #fff; border: none; border-radius: 10px; padding: 8px 13px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
     .btn-ok { background: rgba(56,193,114,0.16); color: #6ee7a4; border: 1px solid rgba(56,193,114,0.38); padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer; }
     .btn-no { background: rgba(244,63,94,0.16); color: #fda4af; border: 1px solid rgba(244,63,94,0.38); padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer; }
     .badge { background: var(--gold); color: var(--gold-ink); font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
@@ -86,7 +71,7 @@
     .stat .k { font-size: 11.5px; color: var(--muted); }
     .stat .v { font-size: 22px; font-weight: 700; margin-top: 4px; }
     .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; margin-bottom: 14px; }
-    table { width: 100%; border-collapse: collapse; min-width: 680px; }
+    table { width: 100%; border-collapse: collapse; min-width: 740px; }
     th, td { padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 12.5px; text-align: left; }
     th { color: var(--muted); }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; max-width: 620px; margin-bottom: 14px; }
@@ -132,7 +117,7 @@
 
   <main>
     <header>
-      <strong id="hdrTitle" style="font-size:13px;">Account Hub</strong>
+      <strong id="hdrTitle" style="font-size:13px;">ACCOUNT</strong>
       <div class="search-wrap"><input id="globalSearch" placeholder="Search UTR, phone, UPI..." /></div>
       <div style="display:flex; gap:8px; align-items:center;">
         <button class="btn-ghost" id="resyncBtn">↻ Resync</button>
@@ -141,7 +126,6 @@
     </header>
 
     <div class="content">
-      <!-- Account Hub (Screenshot functions) -->
       <section id="view-account">
         <div class="wallet-bar">
           <div>
@@ -157,7 +141,7 @@
         <div class="quick-grid">
           <button class="quick-btn" onclick="switchView('settings')"><strong>ARWallet</strong><div style="font-size:11.5px; color:var(--muted);">UPI receiver</div></button>
           <button class="quick-btn" onclick="switchView('approvals')"><strong>Deposit</strong><div style="font-size:11.5px; color:var(--muted);">Approve UTR</div></button>
-          <button class="quick-btn" onclick="switchView('withdrawals')"><strong>Withdraw</strong><div style="font-size:11.5px; color:var(--muted);">Payout queue</div></button>
+          <button class="quick-btn" onclick="switchView('withdrawals')"><strong>Withdraw</strong><div style="font-size:11.5px; color:var(--muted);">2% fee payout</div></button>
           <button class="quick-btn" onclick="toast('VIP status active for admin')"><strong>VIP</strong><div style="font-size:11.5px; color:var(--muted);">Tier perks</div></button>
         </div>
 
@@ -192,7 +176,6 @@
         </div>
       </section>
 
-      <!-- Approvals -->
       <section id="view-approvals" class="hidden">
         <h1 style="margin-bottom:6px;">Deposit Approvals</h1>
         <div class="subtabs" id="depTabs">
@@ -204,9 +187,8 @@
         <div class="table-wrap" id="depTableWrap"></div>
       </section>
 
-      <!-- Withdrawals -->
       <section id="view-withdrawals" class="hidden">
-        <h1 style="margin-bottom:6px;">Withdrawals</h1>
+        <h1 style="margin-bottom:6px;">Withdrawals (2% Fee)</h1>
         <div class="subtabs" id="wdTabs">
           <button class="subtab active" data-status="pending">Pending</button>
           <button class="subtab" data-status="paid">Paid</button>
@@ -215,16 +197,10 @@
         <div class="table-wrap" id="wdTableWrap"></div>
       </section>
 
-      <!-- UTR Logs -->
       <section id="view-utr" class="hidden"><h1 style="margin-bottom:10px;">Bank UTR Logs</h1><div class="table-wrap" id="utrTableWrap"></div></section>
-
-      <!-- Customers -->
       <section id="view-customers" class="hidden"><h1 style="margin-bottom:10px;">Customers</h1><div class="table-wrap" id="custTableWrap"></div></section>
-
-      <!-- History -->
       <section id="view-history" class="hidden"><h1 style="margin-bottom:10px;">Game & Transaction History</h1><div class="table-wrap" id="histTableWrap"></div></section>
 
-      <!-- Payment & UPI Settings -->
       <section id="view-settings" class="hidden">
         <h1 style="margin-bottom:10px;">Payment & UPI Settings</h1>
         <div class="card">
@@ -238,7 +214,6 @@
         </div>
       </section>
 
-      <!-- Service Center -->
       <section id="view-service" class="hidden">
         <h1 style="margin-bottom:10px;">Service Center</h1>
         <div class="card">
@@ -291,10 +266,7 @@
     document.querySelectorAll('#wdTabs .subtab').forEach(t => t.addEventListener('click', () => { document.querySelectorAll('#wdTabs .subtab').forEach(x=>x.classList.remove('active')); t.classList.add('active'); wdStatus=t.dataset.status; loadWithdrawals(); }));
 
     function toggleLang() { lang = lang === 'en' ? 'hi' : 'en'; $('langLabel').textContent = lang === 'en' ? 'English ›' : 'Hinglish ›'; toast(lang === 'en' ? 'Language: English' : 'Language: Hinglish'); }
-
-    async function safeGet(url) {
-      try { return await api(url); } catch (e) { toast(e.message, true); return null; }
-    }
+    async function safeGet(url) { try { return await api(url); } catch (e) { toast(e.message, true); return null; } }
 
     async function loadDeposits() {
       const d = await safeGet(`/api/admin/deposits?status=${encodeURIComponent(depStatus)}`);
@@ -317,13 +289,38 @@
       withdrawals = d.withdrawals || [];
       const q = ($('globalSearch').value || '').trim().toLowerCase();
       const rows = withdrawals.filter(x => !q || String(x.payout_upi||'').toLowerCase().includes(q) || String(x.phone||'').toLowerCase().includes(q));
-      $('wdTableWrap').innerHTML = rows.length ? `<table><thead><tr><th>Phone</th><th>Amount</th><th>UPI</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>${
-        rows.map(x=>`<tr><td>${x.phone||'—'}</td><td><strong>₹${Number(x.amount||0).toFixed(2)}</strong></td><td style="font-family:monospace;">${x.payout_upi||'—'}</td><td><span class="pill ${x.status}">${x.status}</span></td><td>${fmt(x.created_at)}</td><td>${x.status==='pending'?`<button class="btn-ok" onclick="actWd('${x.id}','paid')">Mark Paid</button> <button class="btn-no" onclick="actWd('${x.id}','reject')">Reject</button>`:'Done'}</td></tr>`).join('')
+      $('wdTableWrap').innerHTML = rows.length ? `<table><thead><tr>
+        <th>Phone</th><th>Requested</th><th>Fee (2%)</th><th>Send UPI</th><th>UPI ID</th><th>Payout UTR</th><th>Status</th><th>Actions</th>
+      </tr></thead><tbody>${
+        rows.map(x => {
+          const reqAmt = Number(x.amount || 0);
+          const feeAmt = Number(x.fee_amount ?? (reqAmt * 0.02));
+          const payAmt = Number(x.payout_amount ?? (reqAmt - feeAmt));
+          return `<tr>
+            <td>${x.phone || '—'}</td>
+            <td>₹${reqAmt.toFixed(2)}</td>
+            <td style="color:var(--muted);">₹${feeAmt.toFixed(2)}</td>
+            <td><strong style="color:#6ee7a4;">₹${payAmt.toFixed(2)}</strong></td>
+            <td style="font-family:monospace;">${x.payout_upi || '—'}</td>
+            <td style="font-family:monospace;">${x.payout_utr || '—'}</td>
+            <td><span class="pill ${x.status}">${x.status}</span></td>
+            <td>${x.status === 'pending'
+              ? `<button class="btn-ok" onclick="actWd('${x.id}','paid')">Mark Paid</button> <button class="btn-no" onclick="actWd('${x.id}','reject')">Reject</button>`
+              : 'Done'}</td>
+          </tr>`;
+        }).join('')
       }</tbody></table>` : `<div style="padding:24px;text-align:center;color:var(--muted);">No withdrawals.</div>`;
     }
     async function actWd(id, action) {
-      if (!confirm(`${action.toUpperCase()} withdrawal?`)) return;
-      try { await api(`/api/admin/withdrawals/${id}/${action}`, { method: 'POST' }); toast(`Withdrawal ${action}`); await resyncAll(); } catch (e) { toast(e.message, true); }
+      let body = {};
+      if (action === 'paid') {
+        if (!confirm('Kya aapne UPI app se Send UPI amount bhej diya hai?')) return;
+        const payout_utr = (prompt('Optional: Payout 12-digit UTR/Ref (blank bhi chalega):') || '').trim();
+        if (payout_utr) body.payout_utr = payout_utr;
+      } else {
+        if (!confirm('REJECT karke user ke wallet mein full amount refund karna hai?')) return;
+      }
+      try { await api(`/api/admin/withdrawals/${id}/${action}`, { method: 'POST', body: JSON.stringify(body) }); toast(`Withdrawal ${action}`); await resyncAll(); } catch (e) { toast(e.message, true); }
     }
 
     async function loadUtrLogs() {
