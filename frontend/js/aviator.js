@@ -60,10 +60,19 @@
     },
 
     init() {
+      this.hideCashoutPop();
       this.bindControls();
       this.renderHistoryStrip();
       this.seedInitialPreviousBets();
       this.renderLedger();
+    },
+
+    hideCashoutPop() {
+      const toast = document.getElementById('aviatorCashoutToast');
+      if (toast) {
+        toast.classList.add('hidden');
+        toast.textContent = '';
+      }
     },
 
     setMode(mode) {
@@ -74,6 +83,7 @@
 
     onEnter() {
       this.active = true;
+      this.hideCashoutPop();
       const s = window.Club19?.state || {};
       const soundToggle = document.getElementById('toggleSound');
       const musicToggle = document.getElementById('toggleMusic');
@@ -562,14 +572,7 @@
           this.decks[d].state = 'flying';
           this.liveBets.unshift({
             player: `${(window.Club19?.state?.user?.username || 'YOU').slice(0, 4)}***YOU`,
-            av: 'av2',
-            ico: '⭐',
-            bet: this.decks[d].betAmount,
-            targetCash: 0,
-            mult: 0,
-            win: 0,
-            isMine: true,
-            deck: d
+            av: 'av2', ico: '⭐', bet: this.decks[d].betAmount, targetCash: 0, mult: 0, win: 0, isMine: true, deck: d
           });
         }
         this.updateDeckUI(d);
@@ -717,15 +720,18 @@
     async cancelDeckBet(d) {
       const deck = this.decks[d];
       if (!deck.betId) return;
+      const betId = deck.betId;
+      // Instant cut in UI like video_1
+      deck.state = 'idle';
+      deck.betId = null;
       deck.busy = true;
+      this.updateDeckUI(d);
+
       try {
-        const data = await window.Club19.api('/api/game/cancel-bet', { method: 'POST', body: JSON.stringify({ betId: deck.betId }) });
+        const data = await window.Club19.api('/api/game/cancel-bet', { method: 'POST', body: JSON.stringify({ betId }) });
         if (data.user) window.Club19.setUser(data.user);
-        deck.state = 'idle';
-        deck.betId = null;
-        this.updateDeckUI(d);
       } catch (err) {
-        window.Club19.showToast(err.message, 'error');
+        window.Club19?.showToast?.(err.message, 'error');
       } finally {
         deck.busy = false;
       }
@@ -738,6 +744,10 @@
 
       const mult = Number(this.multiplier.toFixed(2));
       const winAmount = Math.round(deck.betAmount * mult * 100) / 100;
+      const betId = deck.betId;
+
+      // Silent instant state switch (no profit pop/toast)
+      this.hideCashoutPop();
       deck.state = 'cashed';
       deck.cashedMult = mult;
       this.updateDeckUI(d);
@@ -745,7 +755,7 @@
       try {
         const data = await window.Club19.api('/api/game/win', {
           method: 'POST',
-          body: JSON.stringify({ betId: deck.betId, multiplier: mult })
+          body: JSON.stringify({ betId, multiplier: mult })
         });
         if (data.user) window.Club19.setUser(data.user);
         this.playCashoutSound();
@@ -755,14 +765,8 @@
           mineRow.win = Number(data.winAmount || winAmount);
         }
         this.renderAllBets();
-        const toast = document.getElementById('aviatorCashoutToast');
-        if (toast) {
-          toast.textContent = `Cashed out at ${mult.toFixed(2)}x! +${window.Club19.formatINR(data.winAmount || winAmount)}`;
-          toast.classList.remove('hidden');
-          setTimeout(() => toast.classList.add('hidden'), 2200);
-        }
       } catch (err) {
-        window.Club19.showToast(err.message, 'error');
+        window.Club19?.showToast?.(err.message, 'error');
       } finally {
         deck.busy = false;
       }
