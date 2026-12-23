@@ -47,6 +47,8 @@
     realTransactions: [],
 
     init() {
+      this.ensureBindViewsDom();
+      this.hijackLegacyBankModal();
       this.bindDeposit();
       this.bindCheckoutModal();
       this.bindWithdraw();
@@ -55,6 +57,114 @@
       this.syncDepositUpiBox();
       this.refreshPayoutMethods().catch(() => {});
       this.refreshWalletHistory().catch(() => {});
+    },
+
+    ensureBindViewsDom() {
+      if (document.getElementById('view-bank-accounts')) return;
+      const container = document.querySelector('.app-shell') || document.body;
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = `
+        <section id="view-bank-accounts" class="view hidden" style="min-height:100vh;background:#f5f6f8;color:#111827;padding-bottom:24px;">
+          <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border-bottom:1px solid #e5e7eb;">
+            <button type="button" id="bankAccBackBtn" style="border:none;background:none;font-size:20px;cursor:pointer;">‹</button>
+            <strong style="font-size:16px;">Bank account</strong>
+          </div>
+          <div id="savedBankAccountsList" style="padding:14px;display:flex;flex-direction:column;gap:12px;"></div>
+          <div style="padding:0 14px;">
+            <button type="button" id="openAddBankBtn" style="width:100%;padding:22px 14px;border:1px dashed #cbd5e1;border-radius:12px;background:#fff;color:#475569;font-size:14px;font-weight:700;cursor:pointer;">+ Add a bank account number</button>
+          </div>
+        </section>
+
+        <section id="view-add-bank" class="view hidden" style="min-height:100vh;background:#f5f6f8;color:#111827;padding-bottom:28px;">
+          <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border-bottom:1px solid #e5e7eb;">
+            <button type="button" id="addBankBackBtn" style="border:none;background:none;font-size:20px;cursor:pointer;">‹</button>
+            <strong style="font-size:16px;">Add a bank account number</strong>
+          </div>
+          <div style="margin:12px 14px;padding:10px 12px;border-radius:10px;background:#fef2f2;color:#dc2626;font-size:12px;font-weight:600;">ⓘ To ensure the safety of your funds, please bind your bank account</div>
+          <div style="margin:0 14px;background:#fff;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;">
+            <button type="button" id="openBankPickerBtn" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px;border:1px solid #e5e7eb;border-radius:10px;background:#f9fafb;cursor:pointer;font-size:13px;">
+              <span>Choose a bank</span>
+              <strong id="selectedBankName" style="color:#ef4444;">Please select a bank ›</strong>
+            </button>
+            <div>
+              <label style="font-size:12px;color:#6b7280;">Full recipient's name</label>
+              <input id="bankHolderInput" placeholder="Enter full recipient name" style="width:100%;padding:11px 12px;border:1px solid #e5e7eb;border-radius:10px;margin-top:6px;" />
+            </div>
+            <div>
+              <label style="font-size:12px;color:#6b7280;">Bank account number</label>
+              <input id="bankNumberInput" inputmode="numeric" placeholder="Please enter your bank account number" style="width:100%;padding:11px 12px;border:1px solid #e5e7eb;border-radius:10px;margin-top:6px;" />
+            </div>
+            <div>
+              <label style="font-size:12px;color:#6b7280;">Phone number</label>
+              <input id="bankPhoneInput" inputmode="tel" maxlength="10" placeholder="Please enter your phone number" style="width:100%;padding:11px 12px;border:1px solid #e5e7eb;border-radius:10px;margin-top:6px;" />
+            </div>
+            <div>
+              <label style="font-size:12px;color:#6b7280;">IFSC code</label>
+              <input id="bankIfscInput" maxlength="11" placeholder="Please enter IFSC code" style="width:100%;padding:11px 12px;border:1px solid #e5e7eb;border-radius:10px;margin-top:6px;text-transform:uppercase;" />
+            </div>
+            <button type="button" id="saveBankAccountBtn" style="width:100%;padding:13px;border:none;border-radius:999px;background:linear-gradient(90deg,#fb7185,#e11d48);color:#fff;font-size:14px;font-weight:700;cursor:pointer;">Save</button>
+          </div>
+        </section>
+
+        <section id="view-upi-methods" class="view hidden" style="min-height:100vh;background:#f5f6f8;color:#111827;padding-bottom:84px;">
+          <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border-bottom:1px solid #e5e7eb;">
+            <button type="button" id="upiMethodsBackBtn" style="border:none;background:none;font-size:20px;cursor:pointer;">‹</button>
+            <strong style="font-size:16px;">Payment Method</strong>
+          </div>
+          <div id="savedUpiMethodsList" style="padding:14px;display:flex;flex-direction:column;gap:12px;"></div>
+          <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 14px;background:#fff;border-top:1px solid #e5e7eb;">
+            <button type="button" id="openAddUpiBtn" style="width:100%;padding:13px;border:none;border-radius:999px;background:linear-gradient(90deg,#fb7185,#e11d48);color:#fff;font-size:14px;font-weight:700;cursor:pointer;">Add payment method</button>
+          </div>
+        </section>
+
+        <section id="view-add-upi" class="view hidden" style="min-height:100vh;background:#f5f6f8;color:#111827;padding-bottom:28px;">
+          <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border-bottom:1px solid #e5e7eb;">
+            <button type="button" id="addUpiBackBtn" style="border:none;background:none;font-size:20px;cursor:pointer;">‹</button>
+            <strong style="font-size:16px;">Payment Method</strong>
+          </div>
+          <div style="margin:14px;background:#fff;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;">
+            <div style="font-weight:700;font-size:14px;">Information UPI</div>
+            <div>
+              <label style="font-size:12px;color:#6b7280;">UPI Name</label>
+              <input id="upiNameInput" placeholder="Enter UPI Name" style="width:100%;padding:11px 12px;border:1px solid #e5e7eb;border-radius:10px;margin-top:6px;" />
+            </div>
+            <div>
+              <label style="font-size:12px;color:#6b7280;">Phone Number</label>
+              <input id="upiPhoneInput" inputmode="tel" maxlength="10" placeholder="Please enter the phone number" style="width:100%;padding:11px 12px;border:1px solid #e5e7eb;border-radius:10px;margin-top:6px;" />
+            </div>
+            <div>
+              <label style="font-size:12px;color:#6b7280;">UPI ID</label>
+              <input id="upiIdInput" placeholder="Please enter your UPI ID" style="width:100%;padding:11px 12px;border:1px solid #e5e7eb;border-radius:10px;margin-top:6px;" />
+            </div>
+            <div>
+              <label style="font-size:12px;color:#6b7280;">Confirm UPI ID</label>
+              <input id="upiIdConfirmInput" placeholder="Please enter your UPI ID" style="width:100%;padding:11px 12px;border:1px solid #e5e7eb;border-radius:10px;margin-top:6px;" />
+            </div>
+            <button type="button" id="saveUpiMethodBtn" style="width:100%;padding:13px;border:none;border-radius:999px;background:linear-gradient(90deg,#fb7185,#e11d48);color:#fff;font-size:14px;font-weight:700;cursor:pointer;">Save</button>
+          </div>
+        </section>
+
+        <div id="bankPickerModal" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.55);display:flex;align-items:flex-end;justify-content:center;">
+          <div style="width:100%;max-width:480px;max-height:80vh;background:#fff;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden;">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e5e7eb;">
+              <strong>Choose a bank</strong>
+              <button type="button" id="bankPickerCloseBtn" style="border:none;background:none;font-size:20px;cursor:pointer;">×</button>
+            </div>
+            <div style="padding:10px 14px;border-bottom:1px solid #e5e7eb;">
+              <input id="bankSearchInput" placeholder="Search bank" style="width:100%;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;" />
+            </div>
+            <div id="bankPickerList" style="overflow-y:auto;display:flex;flex-direction:column;"></div>
+          </div>
+        </div>
+      `;
+      while (wrapper.firstElementChild) container.appendChild(wrapper.firstElementChild);
+    },
+
+    hijackLegacyBankModal() {
+      const legacySave = document.getElementById('saveBankCardBtn') || document.getElementById('updateBankSaveBtn');
+      if (legacySave) legacySave.style.display = 'none';
+      const legacyModal = document.getElementById('bankCardModal') || document.getElementById('updateBankModal');
+      if (legacyModal) legacyModal.classList.add('hidden');
     },
 
     toast(msg, type = 'info') {
@@ -209,9 +319,7 @@
       if (upiEl) upiEl.textContent = UPI_PAYEE_ID;
 
       const qrEl = document.getElementById('checkoutQrImg');
-      if (qrEl) {
-        qrEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(intentUrl)}`;
-      }
+      if (qrEl) qrEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(intentUrl)}`;
 
       const paytmBtn = document.getElementById('checkoutPaytmBtn');
       const phonePeBtn = document.getElementById('checkoutPhonePeBtn');
@@ -373,7 +481,7 @@
           title.textContent = active.bank_name;
           mask.textContent = this.maskAccount(active.account_number);
         } else {
-          title.textContent = 'Add Bank Account';
+          title.textContent = 'Add a bank account number';
           mask.textContent = 'Tap to bind your bank account';
         }
       }
@@ -384,21 +492,23 @@
       if (!listEl) return;
       const banks = this.getBanks();
       if (!banks.length) {
-        listEl.innerHTML = '<div class="empty-no-data">No payment method. Tap Add a bank account number.</div>';
+        listEl.innerHTML = '<div style="padding:20px;text-align:center;color:#6b7280;background:#fff;border-radius:12px;">No payment method</div>';
         return;
       }
       listEl.innerHTML = banks
         .map(
           (b) => `
-          <div class="record-card" style="cursor:pointer;" data-method-id="${this.esc(b.id)}">
-            <div class="record-head" style="background:#f95959;color:#fff;border-radius:8px;padding:8px 10px;">
-              <span style="font-weight:800;">${this.esc(b.bank_name)}</span>
-              <span style="font-size:11px;font-weight:700;">${b.id === this.selectedPayoutMethodId ? '✓ Select' : 'Select'}</span>
+          <div style="background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;cursor:pointer;" data-method-id="${this.esc(b.id)}">
+            <div style="display:flex;justify-content:space-between;align-items:center;background:#f95959;color:#fff;padding:10px 12px;">
+              <strong>${this.esc(b.bank_name)}</strong>
+              <span style="font-size:12px;">${b.id === this.selectedPayoutMethodId ? '✓ Select' : 'Select'}</span>
             </div>
-            <div class="record-grid-row"><span>Bank name</span><strong>${this.esc(b.bank_name || '-')}</strong></div>
-            <div class="record-grid-row"><span>Bank account number</span><strong>${this.esc(this.maskAccount(b.account_number))}</strong></div>
-            <div class="record-grid-row"><span>Phone number</span><strong>${this.esc(b.phone || '-')}</strong></div>
-            <div class="record-grid-row"><span>IFSC code</span><strong>${this.esc(b.ifsc_code || '-')}</strong></div>
+            <div style="padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;"><span>Bank name</span><strong>${this.esc(b.bank_name)}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>Bank account number</span><strong>${this.esc(this.maskAccount(b.account_number))}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>Phone number</span><strong>${this.esc(b.phone || '-')}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>IFSC code</span><strong>${this.esc(b.ifsc_code || '-')}</strong></div>
+            </div>
           </div>`
         )
         .join('');
@@ -418,20 +528,19 @@
       if (!listEl) return;
       const upis = this.getUpis();
       if (!upis.length) {
-        listEl.innerHTML = '<div class="empty-no-data">No payment method</div>';
+        listEl.innerHTML = '<div style="padding:36px 16px;text-align:center;color:#6b7280;">No payment method</div>';
         return;
       }
       listEl.innerHTML = upis
         .map(
           (u) => `
-          <div class="record-card" style="cursor:pointer;" data-method-id="${this.esc(u.id)}">
-            <div class="record-head">
-              <span class="record-badge">UPI</span>
-              <span class="record-status status-ok">${u.id === this.selectedPayoutMethodId ? '✓ Selected' : 'Select'}</span>
+          <div style="background:#fff;border-radius:12px;padding:12px;border:1px solid #e5e7eb;cursor:pointer;" data-method-id="${this.esc(u.id)}">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <strong>UPI</strong>
+              <span style="color:#16a34a;font-size:12px;">${u.id === this.selectedPayoutMethodId ? '✓ Selected' : 'Select'}</span>
             </div>
-            <div class="record-grid-row"><span>UPI Name</span><strong>${this.esc(u.holder_name)}</strong></div>
-            <div class="record-grid-row"><span>UPI ID</span><strong>${this.esc(u.upi_id)}</strong></div>
-            <div class="record-grid-row"><span>Phone</span><strong>${this.esc(u.phone || '-')}</strong></div>
+            <div style="font-size:13px;">UPI Name: <strong>${this.esc(u.holder_name)}</strong></div>
+            <div style="font-size:13px;">UPI ID: <strong>${this.esc(u.upi_id)}</strong></div>
           </div>`
         )
         .join('');
@@ -454,7 +563,7 @@
       list.innerHTML = filtered
         .map(
           (name) =>
-            `<button type="button" data-bank-name="${this.esc(name)}" style="text-align:left;padding:11px 10px;border:none;border-bottom:1px solid #f1f5f9;background:#fff;font-size:13px;font-weight:600;cursor:pointer;color:#111827;">${this.esc(name)}</button>`
+            `<button type="button" data-bank-name="${this.esc(name)}" style="text-align:left;padding:12px 16px;border:none;border-bottom:1px solid #f1f5f9;background:#fff;font-size:13px;font-weight:600;cursor:pointer;color:#111827;">${this.esc(name)}</button>`
         )
         .join('');
 
@@ -462,7 +571,7 @@
         btn.addEventListener('click', () => {
           this.selectedBankChoice = btn.dataset.bankName;
           const label = document.getElementById('selectedBankName');
-          if (label) label.textContent = this.selectedBankChoice;
+          if (label) label.textContent = `${this.selectedBankChoice} ›`;
           document.getElementById('bankPickerModal')?.classList.add('hidden');
         });
       });
@@ -473,7 +582,7 @@
       document.getElementById('openAddBankBtn')?.addEventListener('click', () => {
         this.selectedBankChoice = 'Please select a bank';
         const label = document.getElementById('selectedBankName');
-        if (label) label.textContent = this.selectedBankChoice;
+        if (label) label.textContent = 'Please select a bank ›';
         this.showSubView('view-add-bank');
       });
       document.getElementById('addBankBackBtn')?.addEventListener('click', () => {
@@ -501,9 +610,7 @@
         const phone = (document.getElementById('bankPhoneInput')?.value || '').replace(/\D/g, '').slice(-10);
         const ifsc_code = (document.getElementById('bankIfscInput')?.value || '').trim().toUpperCase();
 
-        if (!bank_name || bank_name === 'Please select a bank') {
-          return this.toast('Please select a bank', 'error');
-        }
+        if (!bank_name || bank_name === 'Please select a bank') return this.toast('Please select a bank', 'error');
         if (!holder_name || !/^\d{9,18}$/.test(account_number) || !/^\d{10}$/.test(phone) || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc_code)) {
           return this.toast('Enter valid recipient name, 9-18 digit account, 10-digit phone & IFSC', 'error');
         }
@@ -544,9 +651,7 @@
         if (!holder_name || !/^\d{10}$/.test(phone) || !/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,32}$/.test(upi_id)) {
           return this.toast('Enter valid UPI name, 10-digit phone and UPI ID', 'error');
         }
-        if (upi_id !== confirm_upi_id) {
-          return this.toast('UPI ID and Confirm UPI ID do not match', 'error');
-        }
+        if (upi_id !== confirm_upi_id) return this.toast('UPI ID and Confirm UPI ID do not match', 'error');
 
         const btn = document.getElementById('saveUpiMethodBtn');
         if (btn) btn.disabled = true;
@@ -616,9 +721,7 @@
         const user = window.Club19?.state?.user;
         if (!user) return;
         const amount = Number(amtInput?.value || 0);
-        if (!Number.isFinite(amount) || amount < 100) {
-          return this.toast('Minimum deposit amount is ₹100', 'error');
-        }
+        if (!Number.isFinite(amount) || amount < 100) return this.toast('Minimum deposit amount is ₹100', 'error');
         const btn = document.getElementById('depSubmitBtn');
         btn.disabled = true;
         btn.textContent = 'Loading...';
@@ -635,12 +738,8 @@
     bindWithdraw() {
       document.getElementById('wdBackBtn')?.addEventListener('click', () => window.Club19?.navigate?.('account'));
       document.getElementById('wdRefreshBtn')?.addEventListener('click', () => window.Club19?.refreshUser?.(false));
-      document.getElementById('howToWithdrawBtn')?.addEventListener('click', () => {
-        document.getElementById('withdrawGuideModal')?.classList.remove('hidden');
-      });
-      document.getElementById('wdGuideOkBtn')?.addEventListener('click', () => {
-        document.getElementById('withdrawGuideModal')?.classList.add('hidden');
-      });
+      document.getElementById('howToWithdrawBtn')?.addEventListener('click', () => document.getElementById('withdrawGuideModal')?.classList.remove('hidden'));
+      document.getElementById('wdGuideOkBtn')?.addEventListener('click', () => document.getElementById('withdrawGuideModal')?.classList.add('hidden'));
 
       document.querySelectorAll('#wdMethodGrid .wd-method-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -651,7 +750,9 @@
         });
       });
 
-      document.getElementById('linkedAccountRow')?.addEventListener('click', async () => {
+      document.getElementById('linkedAccountRow')?.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         await this.refreshPayoutMethods().catch(() => {});
         if (this.selectedWdMethod === 'UPI') {
           this.renderUpiMethodsList();
@@ -660,7 +761,7 @@
           this.renderBankAccountsList();
           this.showSubView('view-bank-accounts');
         }
-      });
+      }, true);
 
       const wdInput = document.getElementById('wdAmountInput');
       wdInput?.addEventListener('input', () => this.updateWithdrawPreview());
@@ -684,17 +785,11 @@
         const user = window.Club19?.state?.user;
         if (!user) return;
         const amount = Number(wdInput?.value || 0);
-        if (!Number.isFinite(amount) || amount < 50 || amount > 100000) {
-          return this.toast('Withdrawal must be between ₹50 and ₹1,00,000', 'error');
-        }
-        if (amount > Number(user.balance || 0)) {
-          return this.toast('Insufficient wallet balance', 'error');
-        }
+        if (!Number.isFinite(amount) || amount < 50 || amount > 100000) return this.toast('Withdrawal must be between ₹50 and ₹1,00,000', 'error');
+        if (amount > Number(user.balance || 0)) return this.toast('Insufficient wallet balance', 'error');
 
         const activeMethod = this.getSelectedMethod();
-        if (!activeMethod) {
-          return this.toast('Please bind a Bank Account or UPI ID first', 'error');
-        }
+        if (!activeMethod) return this.toast('Please bind a Bank Account or UPI ID first', 'error');
 
         const btn = document.getElementById('wdSubmitBtn');
         btn.disabled = true;
@@ -704,17 +799,11 @@
             method: 'POST',
             body: JSON.stringify({ amount, payout_method_id: activeMethod.id })
           });
-          if (typeof data.remaining_balance === 'number') {
-            window.Club19.setUser({ ...user, balance: data.remaining_balance });
-          } else {
-            await window.Club19.refreshUser?.(false);
-          }
+          if (typeof data.remaining_balance === 'number') window.Club19.setUser({ ...user, balance: data.remaining_balance });
+          else await window.Club19.refreshUser?.(false);
           await this.refreshWalletHistory();
           this.syncWalletView();
-          this.toast(
-            `Submitted! Fee ${this.fmtINR(data.fee_amount || 0)}, Payout ${this.fmtINR(data.payout_amount || 0)}`,
-            'success'
-          );
+          this.toast(`Submitted! Fee ${this.fmtINR(data.fee_amount || 0)}, Payout ${this.fmtINR(data.payout_amount || 0)}`, 'success');
         } catch (err) {
           this.toast(err.message, 'error');
         } finally {
@@ -728,12 +817,10 @@
       document.getElementById('depHistoryBtn')?.addEventListener('click', () => window.Club19?.navigate?.('deposit-history'));
       document.getElementById('wdHistoryBtn')?.addEventListener('click', () => window.Club19?.navigate?.('withdraw-history'));
       document.getElementById('wdAllHistoryBtn')?.addEventListener('click', () => window.Club19?.navigate?.('withdraw-history'));
-
       document.getElementById('featDepositHistory')?.addEventListener('click', () => window.Club19?.navigate?.('deposit-history'));
       document.getElementById('featWithdrawHistory')?.addEventListener('click', () => window.Club19?.navigate?.('withdraw-history'));
       document.getElementById('featTransaction')?.addEventListener('click', () => window.Club19?.navigate?.('transactions'));
       document.getElementById('featGameHistory')?.addEventListener('click', () => window.Club19?.navigate?.('game-history'));
-
       document.getElementById('depHistBackBtn')?.addEventListener('click', () => window.Club19?.navigate?.('account'));
       document.getElementById('wdHistBackBtn')?.addEventListener('click', () => window.Club19?.navigate?.('account'));
       document.getElementById('gameHistBackBtn')?.addEventListener('click', () => window.Club19?.navigate?.('account'));
@@ -747,7 +834,6 @@
           this.renderDepositHistoryLists();
         });
       });
-
       document.querySelectorAll('#wdHistFilterTabs .hfilter-tab').forEach((tab) => {
         tab.addEventListener('click', () => {
           document.querySelectorAll('#wdHistFilterTabs .hfilter-tab').forEach((t) => t.classList.remove('active'));
@@ -756,10 +842,8 @@
           this.renderWithdrawHistoryLists();
         });
       });
-
       document.getElementById('wdHistStatusSelect')?.addEventListener('change', () => this.renderWithdrawHistoryLists());
       document.getElementById('wdHistDateSelect')?.addEventListener('change', () => this.renderWithdrawHistoryLists());
-
       document.addEventListener('click', (e) => {
         const copyBtn = e.target.closest('.copy-inline-btn[data-copy]');
         if (copyBtn) {
@@ -772,109 +856,37 @@
     renderDepositCard(t) {
       const isOk = /success|complete|approved/i.test(t.status);
       const stCls = isOk ? 'status-ok' : /fail|reject/i.test(t.status) ? 'status-fail' : 'status-wait';
-      const orderNum = t.id || '--';
-      return `
-        <div class="record-card">
-          <div class="record-head">
-            <span class="record-badge">Deposit</span>
-            <span class="record-status ${stCls}">${this.esc(t.status)} ›</span>
-          </div>
-          <div class="record-grid-row"><span>Balance</span><strong class="amt-amber">${this.fmtINR(t.amount)}</strong></div>
-          <div class="record-grid-row"><span>Type</span><strong>${this.esc(t.channel || 'UPI-QR')}</strong></div>
-          <div class="record-grid-row"><span>Time</span><strong>${this.esc(this.formatTs(t.createdAt))}</strong></div>
-          <div class="record-grid-row">
-            <span>Order number</span>
-            <span>
-              <strong>${this.esc(orderNum)}</strong>
-              <button type="button" class="copy-inline-btn" data-copy="${this.esc(orderNum)}" aria-label="Copy Order">📋</button>
-            </span>
-          </div>
-        </div>`;
+      return `<div class="record-card"><div class="record-head"><span class="record-badge">Deposit</span><span class="record-status ${stCls}">${this.esc(t.status)} ›</span></div><div class="record-grid-row"><span>Balance</span><strong class="amt-amber">${this.fmtINR(t.amount)}</strong></div><div class="record-grid-row"><span>Type</span><strong>${this.esc(t.channel || 'UPI-QR')}</strong></div><div class="record-grid-row"><span>Time</span><strong>${this.esc(this.formatTs(t.createdAt))}</strong></div></div>`;
     },
 
     renderWithdrawCard(t) {
       const isOk = /complete|paid|success/i.test(t.status);
       const stCls = isOk ? 'status-ok' : /fail|reject/i.test(t.status) ? 'status-fail' : 'status-wait';
-      const orderNum = t.id || '--';
       const feeAmt = Number(t.feeAmount ?? Number((t.amount || 0) * WITHDRAW_FEE_RATE).toFixed(2));
       const payAmt = Number(t.payoutAmount ?? Number((t.amount || 0) - feeAmt).toFixed(2));
-      const utrRow = t.utr
-        ? `<div class="record-grid-row">
-            <span>UTR</span>
-            <span>
-              <strong>${this.esc(t.utr)}</strong>
-              <button type="button" class="copy-inline-btn" data-copy="${this.esc(t.utr)}" aria-label="Copy UTR">📋</button>
-            </span>
-          </div>`
-        : '';
-      return `
-        <div class="record-card">
-          <div class="record-head">
-            <span class="record-badge badge-withdraw">Withdraw</span>
-            <span class="record-status ${stCls}">${this.esc(t.status)}</span>
-          </div>
-          <div class="record-grid-row"><span>Requested</span><strong class="amt-amber">${this.fmtINR(t.amount)}</strong></div>
-          <div class="record-grid-row"><span>Fee (2%)</span><strong>${this.fmtINR(feeAmt)}</strong></div>
-          <div class="record-grid-row"><span>Payout</span><strong class="amt-green">${this.fmtINR(payAmt)}</strong></div>
-          <div class="record-grid-row"><span>Type</span><strong>${this.esc(t.channel || 'BANK CARD')}</strong></div>
-          <div class="record-grid-row"><span>Time</span><strong>${this.esc(this.formatTs(t.createdAt))}</strong></div>
-          <div class="record-grid-row">
-            <span>Order number</span>
-            <span>
-              <strong>${this.esc(orderNum)}</strong>
-              <button type="button" class="copy-inline-btn" data-copy="${this.esc(orderNum)}" aria-label="Copy Order">📋</button>
-            </span>
-          </div>
-          ${utrRow}
-          <div class="record-grid-row"><span>Remarks</span><strong>${this.esc(t.remarks || '-')}</strong></div>
-        </div>`;
+      return `<div class="record-card"><div class="record-head"><span class="record-badge badge-withdraw">Withdraw</span><span class="record-status ${stCls}">${this.esc(t.status)}</span></div><div class="record-grid-row"><span>Requested</span><strong class="amt-amber">${this.fmtINR(t.amount)}</strong></div><div class="record-grid-row"><span>Fee (2%)</span><strong>${this.fmtINR(feeAmt)}</strong></div><div class="record-grid-row"><span>Payout</span><strong class="amt-green">${this.fmtINR(payAmt)}</strong></div><div class="record-grid-row"><span>Time</span><strong>${this.esc(this.formatTs(t.createdAt))}</strong></div></div>`;
     },
 
     renderDepositHistoryLists() {
       const deps = this.realTransactions.filter((t) => t.type === 'deposit');
       const inlineEl = document.getElementById('inlineDepositHistory');
-      if (inlineEl) {
-        inlineEl.innerHTML = deps.length
-          ? deps.slice(0, 3).map((t) => this.renderDepositCard(t)).join('')
-          : '<div class="empty-no-data">No deposit records yet.</div>';
-      }
+      if (inlineEl) inlineEl.innerHTML = deps.length ? deps.slice(0, 3).map((t) => this.renderDepositCard(t)).join('') : '<div class="empty-no-data">No deposit records yet.</div>';
       const fullEl = document.getElementById('fullDepositHistoryList');
       if (fullEl) {
-        const filtered = deps.filter((t) =>
-          this.depHistFilter === 'all' ? true : String(t.channel || '').toUpperCase().includes(this.depHistFilter.toUpperCase())
-        );
-        fullEl.innerHTML = filtered.length
-          ? filtered.map((t) => this.renderDepositCard(t)).join('')
-          : '<div class="empty-no-data">No deposit records found.</div>';
+        const filtered = deps.filter((t) => this.depHistFilter === 'all' ? true : String(t.channel || '').toUpperCase().includes(this.depHistFilter.toUpperCase()));
+        fullEl.innerHTML = filtered.length ? filtered.map((t) => this.renderDepositCard(t)).join('') : '<div class="empty-no-data">No deposit records found.</div>';
       }
     },
 
     renderWithdrawHistoryLists() {
       const wds = this.realTransactions.filter((t) => t.type === 'withdraw');
       const inlineEl = document.getElementById('inlineWithdrawHistory');
-      if (inlineEl) {
-        inlineEl.innerHTML = wds.length
-          ? wds.slice(0, 4).map((t) => this.renderWithdrawCard(t)).join('')
-          : '<div class="empty-no-data">No withdrawal records yet.</div>';
-      }
+      if (inlineEl) inlineEl.innerHTML = wds.length ? wds.slice(0, 4).map((t) => this.renderWithdrawCard(t)).join('') : '<div class="empty-no-data">No withdrawal records yet.</div>';
       const fullEl = document.getElementById('fullWithdrawHistoryList');
       if (fullEl) {
         const statusFilter = document.getElementById('wdHistStatusSelect')?.value || 'all';
-        const dateFilter = document.getElementById('wdHistDateSelect')?.value || 'all';
-        const filtered = wds.filter((t) => {
-          if (this.wdHistFilter !== 'all' && String(t.channel || '').toUpperCase() !== this.wdHistFilter) return false;
-          if (statusFilter !== 'all' && String(t.status || '').toLowerCase() !== statusFilter.toLowerCase()) return false;
-          if (dateFilter === 'today') {
-            const today = new Date().toISOString().slice(0, 10);
-            if (!String(t.createdAt || '').startsWith(today)) return false;
-          } else if (dateFilter !== 'all' && !String(t.createdAt || '').startsWith(dateFilter)) {
-            return false;
-          }
-          return true;
-        });
-        fullEl.innerHTML = filtered.length
-          ? filtered.map((t) => this.renderWithdrawCard(t)).join('')
-          : '<div class="empty-no-data">No matching withdrawal records.</div>';
+        const filtered = wds.filter((t) => (this.wdHistFilter === 'all' || String(t.channel || '').toUpperCase() === this.wdHistFilter) && (statusFilter === 'all' || String(t.status || '').toLowerCase() === statusFilter.toLowerCase()));
+        fullEl.innerHTML = filtered.length ? filtered.map((t) => this.renderWithdrawCard(t)).join('') : '<div class="empty-no-data">No matching withdrawal records.</div>';
       }
     },
 
@@ -882,72 +894,18 @@
       const list = document.getElementById('fullGameHistoryList');
       if (!list) return;
       const bets = window.Club19?.state?.user?.bets || [];
-      list.innerHTML = bets.length
-        ? bets
-            .map((b) => {
-              const isWin = b.status === 'won';
-              const gName = b.game === 'mines' ? 'Mines 25X Grid' : b.mode === 'turbo' ? 'Aviator Turbo +500%' : 'Aviator Classic';
-              return `
-                <div class="record-card">
-                  <div class="record-head">
-                    <span class="record-badge badge-game">${this.esc(gName)}</span>
-                    <span class="record-status ${isWin ? 'status-ok' : 'status-fail'}">${isWin ? 'Won' : b.status === 'active' ? 'Active' : 'Lost'}</span>
-                  </div>
-                  <div class="record-grid-row"><span>Bet Amount</span><strong>${this.fmtINR(b.betAmount)}</strong></div>
-                  <div class="record-grid-row"><span>Multiplier</span><strong>${Number(b.multiplier || 0).toFixed(2)}x</strong></div>
-                  <div class="record-grid-row"><span>Payout</span><strong class="${isWin ? 'amt-green' : ''}">${isWin ? `+${this.fmtINR(b.winAmount)}` : '₹0.00'}</strong></div>
-                  <div class="record-grid-row"><span>Time</span><strong>${this.esc(this.formatTs(b.createdAt))}</strong></div>
-                </div>`;
-            })
-            .join('')
-        : '<div class="empty-no-data">No Aviator or Mines rounds played yet. Play a round from the Home lobby!</div>';
+      list.innerHTML = bets.length ? bets.map((b) => `<div class="record-card"><div class="record-head"><span class="record-badge badge-game">${this.esc(b.game || 'Game')}</span><span class="record-status">${this.esc(b.status)}</span></div><div class="record-grid-row"><span>Bet</span><strong>${this.fmtINR(b.betAmount)}</strong></div></div>`).join('') : '<div class="empty-no-data">No rounds played yet.</div>';
     },
 
     renderTransactionHistoryView() {
       const list = document.getElementById('fullTransactionHistoryList');
       if (!list) return;
-      const txs = this.realTransactions;
-      list.innerHTML = txs.length
-        ? txs
-            .map((t) => {
-              const isOut = t.type === 'withdraw';
-              return `
-                <div class="record-card">
-                  <div class="record-head">
-                    <span class="record-badge ${isOut ? 'badge-withdraw' : ''}" style="text-transform:capitalize;">${this.esc(t.type)}</span>
-                    <span class="record-status status-ok">${this.esc(t.status)}</span>
-                  </div>
-                  <div class="record-grid-row"><span>Amount</span><strong class="${isOut ? 'amt-amber' : 'amt-green'}">${isOut ? '-' : '+'}${this.fmtINR(t.amount)}</strong></div>
-                  <div class="record-grid-row"><span>Channel</span><strong>${this.esc(t.channel || '-')}</strong></div>
-                  <div class="record-grid-row"><span>Time</span><strong>${this.esc(this.formatTs(t.createdAt))}</strong></div>
-                </div>`;
-            })
-            .join('')
-        : '<div class="empty-no-data">No transactions recorded yet.</div>';
+      list.innerHTML = this.realTransactions.length ? this.realTransactions.map((t) => `<div class="record-card"><div class="record-head"><span class="record-badge">${this.esc(t.type)}</span><span class="record-status">${this.esc(t.status)}</span></div><div class="record-grid-row"><span>Amount</span><strong>${this.fmtINR(t.amount)}</strong></div></div>`).join('') : '<div class="empty-no-data">No transactions recorded yet.</div>';
     },
 
     openGameHistoryModal() {
       const bets = window.Club19?.state?.user?.bets || [];
-      const html = bets.length
-        ? `<div class="history-list">${bets
-            .map((b) => {
-              const isWin = b.status === 'won';
-              const gName = b.game === 'mines' ? 'Mines 25X' : b.mode === 'turbo' ? 'Aviator Turbo' : 'Aviator';
-              return `
-                <div class="history-item">
-                  <div>
-                    <div style="font-weight:700;">${this.esc(gName)}</div>
-                    <div style="font-size:11px;color:#6b7280;">Bet ${this.fmtINR(b.betAmount)} • ${new Date(b.createdAt).toLocaleTimeString()}</div>
-                  </div>
-                  <div style="text-align:right;">
-                    <strong style="color:${isWin ? '#16a34a' : '#ef4444'};">
-                      ${isWin ? `+${this.fmtINR(b.winAmount)} (${Number(b.multiplier).toFixed(2)}x)` : b.status === 'active' ? 'Active' : 'Lost'}
-                    </strong>
-                  </div>
-                </div>`;
-            })
-            .join('')}</div>`
-        : '<p style="text-align:center;color:#6b7280;padding:18px 0;">No Aviator or Mines rounds played yet.</p>';
+      const html = bets.length ? bets.map((b) => `<div>${this.esc(b.game)} - ${this.fmtINR(b.betAmount)}</div>`).join('') : '<p>No rounds played yet.</p>';
       window.Club19?.openModal?.('🎮 My Game History', html);
     }
   };
