@@ -45,6 +45,7 @@ app.use(express.static(path.join(__dirname, '../frontend')));
 
 let club19DevRound = null;
 const roundSeedStore = new Map();
+const activeGameBets = new Map();
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -212,6 +213,39 @@ async function attachUserPhones(rows) {
   return rows.map((r) => ({ ...r, phone: r.users?.phone || map.get(r.user_id) || '—' }));
 }
 
+async function adjustUserBalance(userId, delta) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const { data: user, error: uErr } = await supabase
+      .from('users')
+      .select('id, phone, role, balance')
+      .eq('id', userId)
+      .single();
+    if (uErr || !user) throw new Error('User not found');
+
+    const currentBal = Number(user.balance || 0);
+    const nextBal = Number((currentBal + Number(delta)).toFixed(2));
+    if (nextBal < 0) {
+      const err = new Error('Insufficient wallet balance');
+      err.status = 400;
+      throw err;
+    }
+
+    const { data: updated, error: upErr } = await supabase
+      .from('users')
+      .update({ balance: nextBal })
+      .eq('id', userId)
+      .eq('balance', currentBal)
+      .select('id, phone, role, balance')
+      .maybeSingle();
+
+    if (upErr) throw upErr;
+    if (updated) return updated;
+  }
+  const err = new Error('Balance update conflict, please retry');
+  err.status = 409;
+  throw err;
+}
+
 async function tryAutoMatchDeposit({ deposit, utrLog }) {
   if (!deposit || !utrLog) return { matched: false };
   if (deposit.status === 'approved') return { matched: true, already_approved: true };
@@ -302,6 +336,95 @@ app.post('/api/game/crash-point', (req, res) => {
   roundSeedStore.set(roundId, { crashPoint, updatedAt: now });
   if (roundSeedStore.size > 200) roundSeedStore.delete(roundSeedStore.keys().next().value);
   return res.json({ ok: true, roundId, crashPoint, next5 });
+});
+
+// Aviator Bet / Cancel / Cashout / Loss endpoints
+app.post('/api/game/bet', requireAuth, async (req, res) => {
+  try {
+    const amount = parseAmount(req.body?.amount);
+    const game = String(req.body?.game || 'aviator');
+    const mode = String(req.body?.mode || 'classic');
+    const deck = Number(req.body?.deck || 1);
+    const roundId = String(req.body?.roundId || club19DevRound?.roundId || `R-${Date.now()}`);
+
+    if (!Number.isFinite(amount) || amount < 1 || amount > 100000) {
+      return res.status(400).json({ error: 'Invalid bet amount' });
+    }
+
+    const updatedUser = await adjustUserBalance(req.user.id, -amount);
+    const betId = `BET-${crypto.randomUUID()}`;
+    const bet = {
+      id: betId,
+      userId: req.user.id,
+      game,
+      mode,
+      deck,
+      roundId,
+      amount: Number(amount.toFixed(2)),
+      status: 'active',
+      createdAt: Date.now()
+    };
+    activeGameBets.set(betId, bet);
+
+    return res.json({ ok: true, bet, user: formatUserPayload(updatedUser) });
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message || 'Failed to place bet' });
+  }
+});
+
+app.post('/api/game/cancel-bet', requireAuth, async (req, res) => {
+  try {
+    const betId = String(req.body?.betId || '');
+    const bet = activeGameBets.get(betId);
+    if (!bet || bet.userId !== req.user.id || bet.status !== 'active') {
+      return res.status(400).json({ error: 'Active bet not found' });
+    }
+
+    bet.status = 'cancelled';
+    const updatedUser = await adjustUserBalance(req.user.id, bet.amount);
+    return res.json({ ok: true, bet, user: formatUserPayload(updatedUser) });
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message || 'Failed to cancel bet' });
+  }
+});
+
+app.post('/api/game/win', requireAuth, async (req, res) => {
+  try {
+    const betId = String(req.body?.betId || '');
+    const multiplier = Number(req.body?.multiplier || 1);
+    const bet = activeGameBets.get(betId);
+
+    if (!bet || bet.userId !== req.user.id || bet.status !== 'active') {
+      return res.status(400).json({ error: 'Active bet not found for cashout' });
+    }
+    if (!Number.isFinite(multiplier) || multiplier < 1.0) {
+      return res.status(400).json({ error: 'Invalid multiplier' });
+    }
+
+    const winAmount = Number((bet.amount * multiplier).toFixed(2));
+    bet.status = 'won';
+    bet.multiplier = Number(multiplier.toFixed(2));
+    bet.winAmount = winAmount;
+
+    const updatedUser = await adjustUserBalance(req.user.id, winAmount);
+    return res.json({ ok: true, bet, winAmount, user: formatUserPayload(updatedUser) });
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message || 'Failed to credit cashout' });
+  }
+});
+
+app.post('/api/game/loss', requireAuth, async (req, res) => {
+  try {
+    const betId = String(req.body?.betId || '');
+    const bet = activeGameBets.get(betId);
+    if (bet && bet.userId === req.user.id && bet.status === 'active') {
+      bet.status = 'lost';
+      bet.multiplier = Number(req.body?.multiplier || 1);
+    }
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to record loss' });
+  }
 });
 
 app.get('/api/settings', async (_req, res) => {
@@ -486,7 +609,6 @@ async function handleShortcutUtrWebhook(req, res) {
 app.post('/api/webhooks/utr', handleShortcutUtrWebhook);
 app.post('/api/webhooks/upi-credit', handleShortcutUtrWebhook);
 
-// Payout Methods (Bank Account + UPI)
 app.get('/api/payout-methods', requireAuth, async (req, res) => {
   try {
     const { data, error } = await supabase
