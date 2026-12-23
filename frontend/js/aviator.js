@@ -39,6 +39,7 @@
     crashPoint: 2.15,
     roundId: 'R-INIT',
     roundSeq: 1024,
+    roundGen: 0,
     rafId: null,
     waitTimer: null,
     crashTimeoutId: null,
@@ -76,6 +77,16 @@
       }
     },
 
+    clearTimers() {
+      this.roundGen += 1;
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+      clearInterval(this.waitTimer);
+      this.waitTimer = null;
+      clearTimeout(this.crashTimeoutId);
+      this.crashTimeoutId = null;
+    },
+
     setMode(mode) {
       this.mode = mode === 'turbo' ? 'turbo' : 'classic';
       const pill = document.getElementById('aviatorModePill');
@@ -107,12 +118,7 @@
 
     onLeave() {
       this.active = false;
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-      clearInterval(this.waitTimer);
-      this.waitTimer = null;
-      clearTimeout(this.crashTimeoutId);
-      this.crashTimeoutId = null;
+      this.clearTimers();
       this.stopMusicLoop();
       document.getElementById('aviatorMenuDrawer')?.classList.add('hidden');
       document.getElementById('roundHistoryPanel')?.classList.add('hidden');
@@ -342,18 +348,15 @@
         if (!window.Club19?.state) return;
         window.Club19.state.soundEnabled = e.target.checked;
         if (e.target.checked) this.playBeep(680, 0.06, 'sine', 0.05);
-        window.Club19.showToast(e.target.checked ? 'Sound ON' : 'Sound OFF', 'success');
       });
       document.getElementById('toggleMusic')?.addEventListener('change', (e) => {
         if (!window.Club19?.state) return;
         window.Club19.state.musicEnabled = e.target.checked;
         if (e.target.checked) this.startMusicLoop(); else this.stopMusicLoop();
-        window.Club19.showToast(e.target.checked ? 'Music ON' : 'Music OFF', 'success');
       });
       document.getElementById('toggleAnimation')?.addEventListener('change', (e) => {
         if (!window.Club19?.state) return;
         window.Club19.state.animEnabled = e.target.checked;
-        window.Club19.showToast(e.target.checked ? 'Animation ON' : 'Animation OFF', 'success');
       });
 
       document.getElementById('drawerFreeBetsBtn')?.addEventListener('click', () => {
@@ -425,8 +428,7 @@
         const btn = document.getElementById(`deck${d}ActionBtn`);
         if (btn) {
           btn.style.touchAction = 'manipulation';
-          btn.addEventListener('pointerdown', (e) => {
-            if (e.button !== undefined && e.button !== 0) return;
+          btn.addEventListener('click', (e) => {
             e.preventDefault();
             this.handleDeckAction(d);
           });
@@ -489,13 +491,12 @@
 
     async startWaitingPhase() {
       if (!this.active) return;
-      clearInterval(this.waitTimer);
-      this.waitTimer = null;
-      clearTimeout(this.crashTimeoutId);
-      this.crashTimeoutId = null;
+      this.clearTimers();
+      const gen = this.roundGen;
 
       this.phase = 'waiting';
       this.multiplier = 1.0;
+      this.hideCashoutPop();
 
       const statusEl = document.getElementById('aviatorStatusText');
       const multEl = document.getElementById('aviatorMultiplierText');
@@ -520,11 +521,13 @@
 
       try {
         const cp = await window.Club19.api('/api/game/crash-point', { method: 'POST', body: JSON.stringify({ mode: this.mode }) });
+        if (gen !== this.roundGen || !this.active) return;
         const serverCrash = this.normalizeCrashValue(cp?.crashPoint);
         if (serverCrash !== null) nextCrash = serverCrash;
         if (cp?.roundId) nextRoundId = String(cp.roundId);
       } catch (_e) {}
 
+      if (gen !== this.roundGen || !this.active) return;
       this.crashPoint = nextCrash;
       this.roundId = nextRoundId;
 
@@ -543,7 +546,7 @@
 
       const start = performance.now();
       this.waitTimer = setInterval(() => {
-        if (!this.active) {
+        if (!this.active || gen !== this.roundGen) {
           clearInterval(this.waitTimer);
           this.waitTimer = null;
           return;
@@ -567,6 +570,7 @@
       if (!this.active) return;
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
+      const gen = this.roundGen;
 
       this.phase = 'flying';
       this.roundStartTime = performance.now();
@@ -589,7 +593,7 @@
       });
 
       const step = (now) => {
-        if (!this.active || this.phase !== 'flying') return;
+        if (!this.active || gen !== this.roundGen || this.phase !== 'flying') return;
         const elapsedSec = (now - this.roundStartTime) / 1000;
         this.multiplier = Math.max(1.0, Math.exp(0.062 * elapsedSec));
 
@@ -627,10 +631,11 @@
     },
 
     async handleCrash() {
+      this.clearTimers();
+      const gen = this.roundGen;
       this.phase = 'crashed';
       this.multiplier = this.crashPoint;
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
+      this.hideCashoutPop();
 
       this.syncDevMonitor(this.roundId, this.crashPoint, 0, 'crashed');
       this.playCrashSound();
@@ -658,12 +663,11 @@
             body: JSON.stringify({ userId: window.Club19.state.user.id, betId: deck.betId, multiplier: this.crashPoint })
           }).catch(() => {});
         }
-        if (deck.state === 'flying' || deck.state === 'cashed') {
-          deck.state = 'idle';
-          deck.betId = null;
-          deck.cashedWin = 0;
-          this.updateDeckUI(d);
-        }
+        deck.state = 'idle';
+        deck.betId = null;
+        deck.cashedWin = 0;
+        deck.placing = false;
+        this.updateDeckUI(d);
       }
 
       this.previousRoundResult = this.crashPoint;
@@ -673,10 +677,9 @@
 
       this.advanceSequenceAfterRound();
 
-      clearTimeout(this.crashTimeoutId);
       this.crashTimeoutId = setTimeout(() => {
         this.crashTimeoutId = null;
-        if (this.active) this.startWaitingPhase();
+        if (this.active && gen === this.roundGen) this.startWaitingPhase();
       }, 2200);
     },
 
@@ -705,7 +708,6 @@
 
       deck.placing = true;
       const prevBalance = Number(user.balance || 0);
-      // Instant optimistic lock & balance deduct like video_1
       deck.betAmount = amount;
       deck.cashedWin = 0;
       deck.state = this.phase === 'flying' ? 'flying' : 'queued';
@@ -730,7 +732,6 @@
           this.renderAllBets();
         }
       } catch (_err) {
-        // Revert only if still queued/idle
         if (deck.state === 'queued') {
           deck.state = 'idle';
           deck.betId = null;
@@ -748,10 +749,11 @@
       const refundAmt = Number(deck.betAmount || 0);
       const user = window.Club19?.state?.user;
 
-      // Instant cut & refund in UI
+      this.hideCashoutPop();
       deck.state = 'idle';
       deck.betId = null;
       deck.cashedWin = 0;
+      deck.placing = false;
       if (user && refundAmt > 0 && window.Club19?.setUser) {
         window.Club19.setUser({ ...user, balance: Number((Number(user.balance || 0) + refundAmt).toFixed(2)) });
       }
@@ -775,7 +777,6 @@
       const betId = deck.betId;
       const user = window.Club19?.state?.user;
 
-      // Silent inline state update (NO popup/toast)
       this.hideCashoutPop();
       deck.state = 'cashed';
       deck.cashedMult = mult;
