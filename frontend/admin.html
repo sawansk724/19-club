@@ -290,7 +290,7 @@
       const q = ($('globalSearch').value || '').trim().toLowerCase();
       const rows = withdrawals.filter(x => !q || String(x.payout_upi||'').toLowerCase().includes(q) || String(x.phone||'').toLowerCase().includes(q));
       $('wdTableWrap').innerHTML = rows.length ? `<table><thead><tr>
-        <th>Phone</th><th>Requested</th><th>Fee (2%)</th><th>Send UPI</th><th>UPI ID</th><th>Payout UTR</th><th>Status</th><th>Actions</th>
+        <th>Phone</th><th>Requested</th><th>Fee (2%)</th><th>Send UPI</th><th>Payout Target</th><th>Payout UTR</th><th>Status</th><th>Actions</th>
       </tr></thead><tbody>${
         rows.map(x => {
           const reqAmt = Number(x.amount || 0);
@@ -314,7 +314,7 @@
     async function actWd(id, action) {
       let body = {};
       if (action === 'paid') {
-        if (!confirm('Kya aapne UPI app se Send UPI amount bhej diya hai?')) return;
+        if (!confirm('Kya aapne UPI/Bank app se Send UPI amount bhej diya hai?')) return;
         const payout_utr = (prompt('Optional: Payout 12-digit UTR/Ref (blank bhi chalega):') || '').trim();
         if (payout_utr) body.payout_utr = payout_utr;
       } else {
