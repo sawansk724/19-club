@@ -1,0 +1,84 @@
+/* Match Aviator desktop proportions & element sizes to video_1.mp4 */
+#view-aviator .aviator-shell,
+#view-aviator .aviator-main-grid {
+  min-height: calc(100vh - 52px);
+  gap: 8px;
+}
+
+#view-aviator .aviator-ledger,
+#view-aviator .aviator-bets-panel {
+  height: 100%;
+  max-height: calc(100vh - 64px);
+}
+
+#view-aviator .aviator-stage-wrap,
+#view-aviator .aviator-stage {
+  flex: 1 1 auto;
+  min-height: clamp(360px, 56vh, 610px);
+  height: clamp(360px, 56vh, 610px);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+#view-aviator #aviatorCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#view-aviator #aviatorMultiplierText {
+  font-size: clamp(44px, 5.4vw, 78px);
+  line-height: 1;
+  font-weight: 800;
+}
+
+#view-aviator #aviatorStatusText {
+  font-size: clamp(18px, 2.2vw, 30px);
+  letter-spacing: 0.04em;
+}
+
+#view-aviator .aviator-history-strip,
+#view-aviator #aviatorHistoryStrip {
+  min-height: 30px;
+  padding: 4px 8px;
+  gap: 5px;
+}
+
+#view-aviator .mult-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+#view-aviator .aviator-decks-row,
+#view-aviator .decks-grid {
+  gap: 8px;
+  padding-top: 6px;
+}
+
+#view-aviator .bet-deck,
+#view-aviator .aviator-deck {
+  padding: 8px 10px;
+  border-radius: 12px;
+  min-height: 106px;
+}
+
+#view-aviator .deck-action-btn,
+#view-aviator [id^="deck"][id$="ActionBtn"] {
+  min-height: 64px;
+  height: 64px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
+#view-aviator .deck-action-btn.state-queued,
+#view-aviator [id^="deck"][id$="ActionBtn"].state-queued {
+  background: #15803d;
+  opacity: 0.88;
+}
+
+#view-aviator .ledger-row {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
