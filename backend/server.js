@@ -58,6 +58,7 @@ const wingoBets = new Map();
 const wingoSettlingLocks = new Set();
 
 const BET_TTL_MS = 30 * 60 * 1000;
+const WINGO_BET_TTL_MS = 60 * 60 * 1000;
 const betCleanupTimer = setInterval(() => {
   const now = Date.now();
   for (const [id, bet] of activeGameBets.entries()) {
@@ -66,7 +67,7 @@ const betCleanupTimer = setInterval(() => {
     }
   }
   for (const [id, bet] of wingoBets.entries()) {
-    if (bet.status !== 'active' && now - Number(bet.createdAt || 0) > 60 * 60 * 1000) {
+    if (bet.status !== 'active' && now - Number(bet.settledAt || bet.createdAt || 0) > WINGO_BET_TTL_MS) {
       wingoBets.delete(id);
     }
   }
@@ -233,6 +234,7 @@ async function settleWingoSlot(sec, slot, period, result) {
     );
 
     for (const bet of betsToSettle) {
+      if (bet.status !== 'active') continue;
       const winAmount = computeWingoPayout(bet, result);
       bet.status = winAmount > 0 ? 'won' : 'lost';
       bet.winAmount = winAmount;
