@@ -57,8 +57,8 @@
     musicStep: 0,
     cashoutPopTimers: new Map(),
     decks: {
-      1: { amount: 10, state: 'idle', betId: null, betAmount: 0, autoTab: false, autoBet: false, autoCashout: 1.10, cashedMult: 0, cashedWin: 0, placing: false },
-      2: { amount: 10, state: 'idle', betId: null, betAmount: 0, autoTab: false, autoBet: false, autoCashout: 1.10, cashedMult: 0, cashedWin: 0, placing: false }
+      1: { amount: 10, state: 'idle', betId: null, betAmount: 0, autoTab: false, autoBet: false, autoCashout: 1.10, cashedMult: 0, cashedWin: 0, placing: false, lastRenderedState: '' },
+      2: { amount: 10, state: 'idle', betId: null, betAmount: 0, autoTab: false, autoBet: false, autoCashout: 1.10, cashedMult: 0, cashedWin: 0, placing: false, lastRenderedState: '' }
     },
 
     init() {
@@ -109,16 +109,8 @@
           line-height: 1.12;
           min-width: 78px;
         }
-        .club19-cashout-lbl {
-          font-size: 10px;
-          color: #a7f3d0;
-          font-weight: 600;
-        }
-        .club19-cashout-mult {
-          font-size: 14px;
-          font-weight: 800;
-          color: #ffffff;
-        }
+        .club19-cashout-lbl { font-size: 10px; color: #a7f3d0; font-weight: 600; }
+        .club19-cashout-mult { font-size: 14px; font-weight: 800; color: #ffffff; }
         .club19-cashout-right {
           display: flex;
           align-items: center;
@@ -127,23 +119,9 @@
           border-radius: 999px;
           padding: 5px 11px;
         }
-        .club19-cashout-win-wrap {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-end;
-          line-height: 1.1;
-        }
-        .club19-cashout-win-lbl {
-          font-size: 9px;
-          color: #dcfce7;
-          font-weight: 700;
-          text-transform: uppercase;
-        }
-        .club19-cashout-win-amt {
-          font-size: 14px;
-          font-weight: 900;
-          color: #ffffff;
-        }
+        .club19-cashout-win-wrap { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+        .club19-cashout-win-lbl { font-size: 9px; color: #dcfce7; font-weight: 700; text-transform: uppercase; }
+        .club19-cashout-win-amt { font-size: 14px; font-weight: 900; color: #ffffff; }
         .club19-cashout-close {
           border: none;
           background: rgba(0, 0, 0, 0.28);
@@ -174,8 +152,7 @@
         document.querySelector('.aviator-stage') ||
         document.getElementById('view-aviator');
       if (!stage) return null;
-      const cs = window.getComputedStyle(stage);
-      if (cs.position === 'static') stage.style.position = 'relative';
+      if (window.getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
       stack = document.createElement('div');
       stack.id = 'aviatorCashoutPopStack';
       stack.className = 'club19-cashout-stack';
@@ -258,13 +235,11 @@
       if (animToggle) animToggle.checked = s.animEnabled !== false;
 
       this.activeLedgerTab = 'all';
-      document.querySelectorAll('.ledger-tab').forEach((t) => {
-        t.classList.toggle('active', t.dataset.ltab === 'all');
-      });
+      document.querySelectorAll('.ledger-tab').forEach((t) => t.classList.toggle('active', t.dataset.ltab === 'all'));
       this.renderHistoryStrip();
       this.renderLedger();
-      this.updateDeckUI(1);
-      this.updateDeckUI(2);
+      this.updateDeckUI(1, true);
+      this.updateDeckUI(2, true);
       if (s.musicEnabled) this.startMusicLoop();
       if (!this.rafId && !this.waitTimer && !this.crashTimeoutId) this.startWaitingPhase();
     },
@@ -395,7 +370,7 @@
     openHowToPlayModal() {
       window.Club19?.openModal(
         'How To Play',
-        '<ol class="rules-list"><li>Make a bet, or even two at the same time and wait for the round to start.</li><li>Look after the lucky plane. Your win is bet multiplied by a coefficient of lucky plane.</li><li>Cash out before plane flies away and money is yours!</li></ol>'
+        '<ol class="rules-list"><li>Place your bet only while WAITING FOR NEXT ROUND is active.</li><li>Look after the lucky plane. Cash out before plane flies away!</li></ol>'
       );
     },
 
@@ -515,11 +490,11 @@
 
       document.getElementById('drawerFreeBetsBtn')?.addEventListener('click', () => {
         drawer?.classList.add('hidden');
-        window.Club19?.openModal('Free Bets', '<p>No Free Bets available right now. Check the 19° CLUB Activity Center for active gift codes.</p>');
+        window.Club19?.openModal('Free Bets', '<p>No Free Bets available right now.</p>');
       });
       document.getElementById('drawerLimitsBtn')?.addEventListener('click', () => {
         drawer?.classList.add('hidden');
-        window.Club19?.openModal('Game Limits', '<div class="history-list"><div class="history-item"><span>Minimum bet INR</span><strong>10.00</strong></div><div class="history-item"><span>Maximum bet INR</span><strong>8,000.00</strong></div><div class="history-item"><span>Maximum win for one bet INR</span><strong>800,000.00</strong></div></div>');
+        window.Club19?.openModal('Game Limits', '<div class="history-list"><div class="history-item"><span>Minimum bet INR</span><strong>10.00</strong></div><div class="history-item"><span>Maximum bet INR</span><strong>8,000.00</strong></div></div>');
       });
       document.getElementById('drawerMyBetsBtn')?.addEventListener('click', () => {
         drawer?.classList.add('hidden');
@@ -531,12 +506,12 @@
       });
       document.getElementById('drawerRulesBtn')?.addEventListener('click', () => {
         drawer?.classList.add('hidden');
-        window.Club19?.openModal('Game Rules', '<p>Aviator multiplier starts at 1.00x and rises while the plane ascends. Cash out before the plane flies away to claim Bet × Multiplier.</p>');
+        window.Club19?.openModal('Game Rules', '<p>Place your bet before takeoff and cash out before the plane flies away.</p>');
       });
       document.getElementById('drawerProvablyFairBtn')?.addEventListener('click', () => {
         drawer?.classList.add('hidden');
         const safeRound = window.Club19?.escapeHtml ? window.Club19.escapeHtml(this.roundId) : String(this.roundId);
-        window.Club19?.openModal('Provably Fair Settings', `<div class="history-list"><div class="history-item"><span>Algorithm</span><strong>SHA-512 Provably Fair</strong></div><div class="history-item"><span>Round ID</span><strong>${safeRound}</strong></div></div>`);
+        window.Club19?.openModal('Provably Fair Settings', `<div class="history-list"><div class="history-item"><span>Round ID</span><strong>${safeRound}</strong></div></div>`);
       });
 
       document.querySelectorAll('.deck-tab').forEach((tab) => {
@@ -558,7 +533,7 @@
           const nextVal = Math.max(10, Math.min(50000, Number(input?.value || 10) + step));
           if (input) input.value = nextVal.toFixed(2);
           this.decks[d].amount = nextVal;
-          this.updateDeckUI(d);
+          this.updateDeckUI(d, true);
         });
       });
 
@@ -569,7 +544,7 @@
           const input = document.getElementById(`deck${d}Input`);
           if (input) input.value = val.toFixed(2);
           this.decks[d].amount = val;
-          this.updateDeckUI(d);
+          this.updateDeckUI(d, true);
         });
       });
 
@@ -577,13 +552,25 @@
         const input = document.getElementById(`deck${d}Input`);
         input?.addEventListener('input', (e) => {
           this.decks[d].amount = Math.max(1, Number(e.target.value || 1));
-          this.updateDeckUI(d);
+          this.updateDeckUI(d, true);
         });
         const btn = document.getElementById(`deck${d}ActionBtn`);
         if (btn) {
           btn.style.touchAction = 'manipulation';
+          btn.style.userSelect = 'none';
+          let lastPointerTs = 0;
+          const trigger = (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            const now = performance.now();
+            if (now - lastPointerTs < 140) return;
+            lastPointerTs = now;
+            e.preventDefault();
+            this.handleDeckAction(d);
+          };
+          btn.addEventListener('pointerdown', trigger, { passive: false });
           btn.addEventListener('click', (e) => {
             e.preventDefault();
+            if (performance.now() - lastPointerTs < 140) return;
             this.handleDeckAction(d);
           });
         }
@@ -694,7 +681,7 @@
         const deck = this.decks[d];
         const autoChecked = document.getElementById(`deck${d}AutoBet`)?.checked;
         if (deck.state === 'idle' && deck.autoTab && autoChecked) await this.placeDeckBet(d, true);
-        this.updateDeckUI(d);
+        this.updateDeckUI(d, true);
       }
 
       const start = performance.now();
@@ -742,9 +729,10 @@
             av: 'av2', ico: '⭐', bet: this.decks[d].betAmount, targetCash: 0, mult: 0, win: 0, isMine: true, deck: d
           });
         }
-        this.updateDeckUI(d);
+        this.updateDeckUI(d, true);
       });
 
+      let lastLedgerRender = 0;
       const step = (now) => {
         if (!this.active || gen !== this.roundGen || this.phase !== 'flying') return;
         const elapsedSec = (now - this.roundStartTime) / 1000;
@@ -763,14 +751,17 @@
         [1, 2].forEach((d) => {
           const deck = this.decks[d];
           if (deck.state === 'flying') {
-            this.updateDeckUI(d);
+            this.updateDeckUI(d, false);
             const autoCashEnabled = document.getElementById(`deck${d}AutoCashEnabled`)?.checked ?? true;
             const autoCashTarget = Number(document.getElementById(`deck${d}AutoCash`)?.value || 1.10);
             if (deck.autoTab && autoCashEnabled && this.multiplier >= autoCashTarget) this.cashOutDeck(d);
           }
         });
 
-        this.renderAllBets();
+        if (now - lastLedgerRender > 120) {
+          lastLedgerRender = now;
+          this.renderAllBets();
+        }
         this.drawStage(elapsedSec);
 
         if (this.multiplier >= this.crashPoint) {
@@ -819,7 +810,7 @@
         deck.betId = null;
         deck.cashedWin = 0;
         deck.placing = false;
-        this.updateDeckUI(d);
+        this.updateDeckUI(d, true);
       }
 
       this.previousRoundResult = this.crashPoint;
@@ -837,20 +828,22 @@
 
     async handleDeckAction(d) {
       const deck = this.decks[d];
-      if (deck.state === 'queued') {
+      if (deck.state === 'queued' && this.phase === 'waiting') {
         await this.cancelDeckBet(d);
         return;
       }
-      if (deck.state === 'flying') {
+      if (deck.state === 'flying' && this.phase === 'flying') {
         await this.cashOutDeck(d);
         return;
       }
-      if (deck.state === 'idle' && !deck.placing) {
+      // Strictly allow placing a new bet ONLY during waiting phase (once per round per deck)
+      if (this.phase === 'waiting' && deck.state === 'idle' && !deck.placing && !deck.betId) {
         await this.placeDeckBet(d, false);
       }
     },
 
     async placeDeckBet(d, silent = false) {
+      if (this.phase !== 'waiting') return;
       const user = window.Club19?.state?.user;
       if (!user) return;
       const deck = this.decks[d];
@@ -862,12 +855,12 @@
       const prevBalance = Number(user.balance || 0);
       deck.betAmount = amount;
       deck.cashedWin = 0;
-      deck.state = this.phase === 'flying' ? 'flying' : 'queued';
+      deck.state = 'queued';
       if (window.Club19?.setUser) {
         window.Club19.setUser({ ...user, balance: Math.max(0, Number((prevBalance - amount).toFixed(2))) });
       }
       this.playBeep(660, 0.06, 'sine');
-      this.updateDeckUI(d);
+      this.updateDeckUI(d, true);
 
       try {
         const data = await window.Club19.api('/api/game/bet', {
@@ -876,19 +869,12 @@
         });
         deck.betId = data.bet?.id || null;
         if (data.user && window.Club19?.setUser) window.Club19.setUser(data.user);
-        if (deck.state === 'flying') {
-          this.liveBets.unshift({
-            player: `${(window.Club19?.state?.user?.username || 'YOU').slice(0, 4)}***YOU`,
-            av: 'av2', ico: '⭐', bet: amount, targetCash: 0, mult: 0, win: 0, isMine: true, deck: d
-          });
-          this.renderAllBets();
-        }
       } catch (_err) {
         if (deck.state === 'queued') {
           deck.state = 'idle';
           deck.betId = null;
           if (window.Club19?.setUser) window.Club19.setUser({ ...user, balance: prevBalance });
-          this.updateDeckUI(d);
+          this.updateDeckUI(d, true);
         }
       } finally {
         deck.placing = false;
@@ -897,6 +883,7 @@
 
     async cancelDeckBet(d) {
       const deck = this.decks[d];
+      if (this.phase !== 'waiting' || deck.state !== 'queued') return;
       const betId = deck.betId;
       const refundAmt = Number(deck.betAmount || 0);
       const user = window.Club19?.state?.user;
@@ -908,7 +895,7 @@
       if (user && refundAmt > 0 && window.Club19?.setUser) {
         window.Club19.setUser({ ...user, balance: Number((Number(user.balance || 0) + refundAmt).toFixed(2)) });
       }
-      this.updateDeckUI(d);
+      this.updateDeckUI(d, true);
 
       if (betId) {
         window.Club19.api('/api/game/cancel-bet', { method: 'POST', body: JSON.stringify({ betId }) })
@@ -921,14 +908,13 @@
 
     async cashOutDeck(d) {
       const deck = this.decks[d];
-      if (deck.state !== 'flying') return;
+      if (deck.state !== 'flying' || this.phase !== 'flying') return;
 
       const mult = Number(this.multiplier.toFixed(2));
       const winAmount = Math.round(deck.betAmount * mult * 100) / 100;
       const betId = deck.betId;
       const user = window.Club19?.state?.user;
 
-      // Reset button straight to idle (no inline "Won X.XXx / +INR" inside button)
       deck.state = 'idle';
       deck.betId = null;
       deck.cashedMult = mult;
@@ -938,7 +924,7 @@
       }
       this.playCashoutSound();
       this.showCashoutPopup(d, mult, winAmount);
-      this.updateDeckUI(d);
+      this.updateDeckUI(d, true);
 
       const mineRow = this.liveBets.find((r) => r.isMine && r.deck === d);
       if (mineRow) {
@@ -956,21 +942,32 @@
       }
     },
 
-    updateDeckUI(d) {
+    updateDeckUI(d, forceMarkup = false) {
       const deck = this.decks[d];
       const btn = document.getElementById(`deck${d}ActionBtn`);
       if (!btn) return;
-      btn.classList.remove('state-idle', 'state-queued', 'state-cashout', 'state-cashed');
-      if (deck.state === 'idle') {
-        btn.classList.add('state-idle');
-        btn.innerHTML = `<span class="act-main">Bet</span><span class="act-sub">${Number(deck.amount).toFixed(2)} <span class="act-cur">INR</span></span>`;
-      } else if (deck.state === 'queued') {
-        btn.classList.add('state-queued');
-        btn.innerHTML = `<span class="act-main">Cancel</span><span class="act-sub">${deck.betAmount.toFixed(2)} <span class="act-cur">INR</span></span>`;
-      } else if (deck.state === 'flying') {
-        btn.classList.add('state-cashout');
-        const liveWin = (deck.betAmount * this.multiplier).toFixed(2);
-        btn.innerHTML = `<span class="act-main">Cash Out</span><span class="act-sub">${liveWin} <span class="act-cur">INR</span></span>`;
+
+      const lockedMidFlight = this.phase !== 'waiting' && deck.state === 'idle';
+      const sig = `${deck.state}:${lockedMidFlight}`;
+
+      if (forceMarkup || deck.lastRenderedState !== sig) {
+        deck.lastRenderedState = sig;
+        btn.classList.remove('state-idle', 'state-queued', 'state-cashout', 'state-cashed');
+        if (deck.state === 'queued') {
+          btn.classList.add('state-queued');
+          btn.innerHTML = `<span class="act-main">Cancel</span><span class="act-sub">${deck.betAmount.toFixed(2)} <span class="act-cur">INR</span></span>`;
+        } else if (deck.state === 'flying') {
+          btn.classList.add('state-cashout');
+          btn.innerHTML = `<span class="act-main">Cash Out</span><span class="act-sub">0.00 <span class="act-cur">INR</span></span>`;
+        } else {
+          btn.classList.add('state-idle');
+          btn.innerHTML = `<span class="act-main">${lockedMidFlight ? 'Wait Round' : 'Bet'}</span><span class="act-sub">${Number(deck.amount).toFixed(2)} <span class="act-cur">INR</span></span>`;
+        }
+      }
+
+      if (deck.state === 'flying') {
+        const sub = btn.querySelector('.act-sub');
+        if (sub) sub.innerHTML = `${(deck.betAmount * this.multiplier).toFixed(2)} <span class="act-cur">INR</span>`;
       }
     },
 
