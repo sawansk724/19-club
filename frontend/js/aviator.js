@@ -235,7 +235,9 @@
       if (animToggle) animToggle.checked = s.animEnabled !== false;
 
       this.activeLedgerTab = 'all';
-      document.querySelectorAll('.ledger-tab').forEach((t) => t.classList.toggle('active', t.dataset.ltab === 'all'));
+      document.querySelectorAll('.ledger-tab').forEach((t) => {
+        t.classList.toggle('active', t.dataset.ltab === 'all');
+      });
       this.renderHistoryStrip();
       this.renderLedger();
       this.updateDeckUI(1, true);
@@ -638,6 +640,17 @@
       this.phase = 'waiting';
       this.multiplier = 1.0;
 
+      [1, 2].forEach((d) => {
+        const deck = this.decks[d];
+        if (deck.state !== 'queued') {
+          deck.state = 'idle';
+          deck.betId = null;
+        }
+        deck.placing = false;
+        deck.lastRenderedState = '';
+        this.updateDeckUI(d, true);
+      });
+
       const statusEl = document.getElementById('aviatorStatusText');
       const multEl = document.getElementById('aviatorMultiplierText');
       const waitWrap = document.getElementById('aviatorWaitWrap');
@@ -836,8 +849,7 @@
         await this.cashOutDeck(d);
         return;
       }
-      // Strictly allow placing a new bet ONLY during waiting phase (once per round per deck)
-      if (this.phase === 'waiting' && deck.state === 'idle' && !deck.placing && !deck.betId) {
+      if (this.phase === 'waiting' && deck.state === 'idle' && !deck.placing) {
         await this.placeDeckBet(d, false);
       }
     },
@@ -948,7 +960,7 @@
       if (!btn) return;
 
       const lockedMidFlight = this.phase !== 'waiting' && deck.state === 'idle';
-      const sig = `${deck.state}:${lockedMidFlight}`;
+      const sig = `${this.phase}:${deck.state}:${lockedMidFlight}`;
 
       if (forceMarkup || deck.lastRenderedState !== sig) {
         deck.lastRenderedState = sig;
