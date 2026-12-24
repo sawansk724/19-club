@@ -1,9 +1,9 @@
 (() => {
   const MODES = [
-    { sec: 30, label: 'WinGo 30sec' },
-    { sec: 60, label: 'WinGo 1Min' },
-    { sec: 180, label: 'WinGo 3Min' },
-    { sec: 300, label: 'WinGo 5Min' }
+    { sec: 30, label: 'WinGo\n30sec' },
+    { sec: 60, label: 'WinGo\n1Min' },
+    { sec: 180, label: 'WinGo\n3Min' },
+    { sec: 300, label: 'WinGo\n5Min' }
   ];
 
   const STRATEGIES = [
@@ -14,13 +14,13 @@
   ];
 
   const state = {
-    mode: 30,
+    mode: 300,
     tab: 'history',
     page: 1,
     totalPages: 50,
-    remaining: 30,
+    remaining: 300,
     period: '',
-    balls: [0, 5, 3, 3, 2],
+    balls: [8, 8, 3, 3, 4],
     history: [],
     chartHistory: [],
     multiplier: 1,
@@ -37,39 +37,86 @@
     return n % 2 === 0 ? 'wg-ball-even' : 'wg-ball-odd';
   }
 
+  function getBalanceText() {
+    const bal = window.Club19?.state?.user?.balance;
+    const num = Number(bal ?? 0);
+    return `₹${(Number.isFinite(num) ? num : 0).toFixed(2)}`;
+  }
+
   function renderShell(root) {
     root.innerHTML = `
       <div class="wg-wrap">
-        <div class="wg-modes">
-          ${MODES.map((m) => `<button class="wg-mode-btn ${m.sec === state.mode ? 'active' : ''}" data-mode="${m.sec}">${m.label}</button>`).join('')}
+        <div class="wg-hero">
+          <div class="wg-top-bar">
+            <button type="button" class="wg-icon-btn" id="wgTopBackBtn" aria-label="Back">‹</button>
+            <div class="wg-brand-pill"><span class="wg-brand-ring">19°</span><span>19° CLUB</span></div>
+            <div class="wg-top-icons">
+              <button type="button" class="wg-icon-btn" id="wgSupportBtn" aria-label="Support">🎧</button>
+              <button type="button" class="wg-icon-btn" id="wgSoundBtn" aria-label="Sound">♪</button>
+            </div>
+          </div>
+
+          <div class="wg-wallet-card">
+            <div class="wg-bal-row">
+              <span id="wgWalletBal">${getBalanceText()}</span>
+              <button type="button" class="wg-refresh-btn" id="wgRefreshBalBtn" aria-label="Refresh">↻</button>
+            </div>
+            <div class="wg-bal-sub">💳 Wallet balance</div>
+            <div class="wg-wallet-actions">
+              <button type="button" class="wg-btn-withdraw" id="wgWithdrawBtn">Withdraw</button>
+              <button type="button" class="wg-btn-deposit" id="wgDepositBtn">Deposit</button>
+            </div>
+          </div>
         </div>
+
+        <div class="wg-notice">
+          <span>🔊</span>
+          <span class="wg-notice-txt">All players registered on this platform must bind their bank data for instant INR settlement.</span>
+          <button type="button" class="wg-detail-btn" id="wgDetailBtn">🔥 Detail</button>
+        </div>
+
+        <div class="wg-modes">
+          ${MODES.map((m) => `
+            <button class="wg-mode-btn ${m.sec === state.mode ? 'active' : ''}" data-mode="${m.sec}">
+              <span class="wg-mode-clock">🕒</span>
+              <span>${m.label.replace('\n', '<br>')}</span>
+            </button>
+          `).join('')}
+        </div>
+
         <div class="wg-timer-card">
-          <div>
-            <button id="wgHowBtn" class="wg-pill">How to play</button>
+          <div class="wg-timer-left">
+            <button id="wgHowBtn" class="wg-howto-btn">📄 How to play</button>
+            <div class="wg-mode-title" id="wgModeTitle">WinGo 5Min</div>
             <div class="wg-balls" id="wgBalls"></div>
           </div>
-          <div class="wg-countdown">
+          <div class="wg-timer-right">
             <div style="font-size:12px;font-weight:700">Time remaining</div>
-            <div class="wg-clock" id="wgClock"><span>0</span><span>0</span>:<span>3</span><span>0</span></div>
-            <div id="wgPeriod" style="font-size:11px;opacity:.95"></div>
+            <div class="wg-clock" id="wgClock"><span>0</span><span>0</span>:<span>5</span><span>9</span></div>
+            <div id="wgPeriod" class="wg-period-num"></div>
           </div>
         </div>
+
         <div class="wg-colors">
           <button class="wg-cbtn green" data-pick="color:Green">Green</button>
           <button class="wg-cbtn violet" data-pick="color:Violet">Violet</button>
           <button class="wg-cbtn red" data-pick="color:Red">Red</button>
         </div>
+
         <div class="wg-numbers">
-          ${Array.from({ length: 10 }, (_, n) => `<button class="wg-num ${ballClass(n)}" data-pick="number:${n}">${n}</button>`).join('')}
+          ${Array.from({ length: 10 }, (_, n) => `<button class="wg-num ${ballClass(n)}" data-pick="number:${n}"><span>${n}</span></button>`).join('')}
         </div>
+
         <div class="wg-mult-row">
           <button class="wg-pill" id="wgRandomBtn">Random</button>
           ${[1, 5, 10, 20, 50, 100].map((x) => `<button class="wg-pill ${state.multiplier === x ? 'active' : ''}" data-mult="${x}">X${x}</button>`).join('')}
         </div>
+
         <div class="wg-bs-row">
           <button class="wg-big" data-pick="size:Big">Big</button>
           <button class="wg-small" data-pick="size:Small">Small</button>
         </div>
+
         <div class="wg-tabs">
           <button class="wg-tab ${state.tab === 'history' ? 'active' : ''}" data-tab="history">Game history</button>
           <button class="wg-tab ${state.tab === 'chart' ? 'active' : ''}" data-tab="chart">Chart</button>
@@ -77,6 +124,7 @@
         </div>
         <div id="wgTabBody"></div>
       </div>
+
       <div class="wg-flip-overlay" id="wgFlip"><div class="wg-flip-card">0</div><div class="wg-flip-card" id="wgFlipSec">5</div></div>
       <div class="wg-sheet-backdrop" id="wgSheet"><div class="wg-sheet" id="wgSheetBox"></div></div>
     `;
@@ -95,10 +143,10 @@
     if (!state.draft) return;
     const { pickType, pickValue } = state.draft;
     const headerColor =
-      pickValue === 'Green' ? '#16a34a' :
-      pickValue === 'Violet' ? '#7e22ce' :
+      pickValue === 'Green' ? '#18b660' :
+      pickValue === 'Violet' ? '#9b51e0' :
       pickValue === 'Small' ? '#5b8def' :
-      pickValue === 'Big' ? '#f59e0b' : '#e11d48';
+      pickValue === 'Big' ? '#f59e0b' : '#f24b59';
     const box = document.getElementById('wgSheetBox');
     if (!box) return;
     const total = (state.balanceUnit * state.quantity).toFixed(2);
@@ -119,7 +167,7 @@
       </div>
       <div style="display:flex;gap:6px;margin-bottom:10px;overflow-x:auto">${[1, 5, 10, 20, 50, 100].map((x) => `<button class="wg-pill ${state.quantity === x ? 'active' : ''}" data-qmult="${x}">X${x}</button>`).join('')}</div>
       <label style="display:flex;gap:6px;align-items:center;font-size:12px">
-        <input id="wgAgree" type="checkbox" ${state.agreed ? 'checked' : ''}> I agree <a href="#" id="wgRulesLink" style="color:#e11d48">《Pre-sale rules》</a>
+        <input id="wgAgree" type="checkbox" ${state.agreed ? 'checked' : ''}> I agree <a href="#" id="wgRulesLink" style="color:#f24b59">《Pre-sale rules》</a>
       </label>
       <div class="wg-sheet-foot">
         <button id="wgCancelBtn" style="background:#f2f4f7;color:#344054">Cancel</button>
@@ -140,7 +188,7 @@
 
   async function submitBet(pickType, pickValue) {
     if (!state.agreed) return alert('Please agree to Pre-sale rules.');
-    const token = localStorage.getItem('club19_token') || window.Club19?.state?.token;
+    const token = localStorage.getItem('club_token') || localStorage.getItem('club19_token') || window.Club19?.state?.token;
     if (!token) return alert('Please login first to place a bet.');
     const res = await fetch('/api/wingo/bet', {
       method: 'POST',
@@ -153,6 +201,8 @@
       window.Club19.state.user = data.user;
       window.Club19.renderAuth?.();
     }
+    const balEl = document.getElementById('wgWalletBal');
+    if (balEl && data.user) balEl.textContent = `₹${Number(data.user.balance || 0).toFixed(2)}`;
     document.getElementById('wgSheet')?.classList.remove('show');
     alert(`Bet placed: ₹${data.amount} on ${pickValue}`);
   }
@@ -163,7 +213,7 @@
     if (state.tab === 'history') {
       body.innerHTML = `
         <table class="wg-table"><thead><tr><th>Period</th><th>Number</th><th>Big Small</th><th>Color</th></tr></thead><tbody>
-          ${state.history.map((r) => `<tr><td>${r.period}</td><td style="font-weight:800;color:${r.number >= 5 ? '#e11d48' : '#16a34a'}">${r.number}</td><td>${r.bigSmall}</td><td>${r.colors.map((c) => `<span class="wg-ball" style="width:12px;height:12px;background:${c === 'Green' ? '#16a34a' : c === 'Violet' ? '#9333ea' : '#e11d48'}"></span>`).join(' ')}</td></tr>`).join('')}
+          ${state.history.map((r) => `<tr><td>${r.period}</td><td style="font-weight:800;color:${r.number >= 5 ? '#f24b59' : '#18b660'}">${r.number}</td><td>${r.bigSmall}</td><td>${r.colors.map((c) => `<span class="wg-ball" style="width:12px;height:12px;border:0;background:${c === 'Green' ? '#18b660' : c === 'Violet' ? '#9b51e0' : '#f24b59'}"></span>`).join(' ')}</td></tr>`).join('')}
         </tbody></table>
         <div class="wg-pager">
           <button class="wg-pill" id="wgPrevPage">&lt;</button><span>${state.page}/${state.totalPages}</span><button class="wg-pill" id="wgNextPage">&gt;</button>
@@ -173,12 +223,12 @@
     } else if (state.tab === 'chart') {
       const rows = state.chartHistory.slice(0, 12);
       body.innerHTML = `<div style="background:#fff;padding:10px;font-size:12px">
-        ${rows.map((r) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f2f4f7"><span>${r.period}</span><span style="display:flex;gap:5px">${Array.from({ length: 10 }, (_, n) => `<span class="wg-ball ${n === r.number ? ballClass(n) : ''}" style="width:18px;height:18px;font-size:10px;background:${n === r.number ? '' : '#eef2f6'};color:${n === r.number ? '#fff' : '#667085'}">${n}</span>`).join('')}</span><span class="wg-ball" style="width:20px;height:20px;font-size:11px;background:${r.bigSmall === 'Big' ? '#f59e0b' : '#5b8def'}">${r.bigSmall[0]}</span></div>`).join('')}
+        ${rows.map((r) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f2f4f7"><span>${r.period}</span><span style="display:flex;gap:5px">${Array.from({ length: 10 }, (_, n) => `<span class="wg-ball ${n === r.number ? ballClass(n) : ''}" style="width:18px;height:18px;font-size:10px;border:0;background:${n === r.number ? '' : '#eef2f6'};color:${n === r.number ? '#fff' : '#667085'}">${n}</span>`).join('')}</span><span class="wg-ball" style="width:20px;height:20px;font-size:11px;border:0;background:${r.bigSmall === 'Big' ? '#f59e0b' : '#5b8def'}">${r.bigSmall[0]}</span></div>`).join('')}
       </div>`;
     } else {
       body.innerHTML = `<div style="padding:10px;display:grid;gap:10px">
         ${STRATEGIES.map((s) => `<div style="background:#fff;border-radius:12px;padding:12px;box-shadow:0 2px 8px rgba(0,0,0,.05)">
-          <div style="display:flex;justify-content:space-between;font-weight:800"><span>${s.title}</span><span style="color:#e11d48">${s.roi}</span></div>
+          <div style="display:flex;justify-content:space-between;font-weight:800"><span>${s.title}</span><span style="color:#f24b59">${s.roi}</span></div>
           <div style="font-size:12px;color:#667085;margin:6px 0">Followers: ${s.followers} · ${s.badge} · Profit: ${s.profit}</div>
           <button class="wg-cbtn red" style="width:100%" data-strat="${s.pickType}:${s.pickValue}">Follow Strategy</button>
         </div>`).join('')}
@@ -208,9 +258,17 @@
       const clockEl = document.getElementById('wgClock');
       const periodEl = document.getElementById('wgPeriod');
       const ballsEl = document.getElementById('wgBalls');
+      const modeTitleEl = document.getElementById('wgModeTitle');
+      const balEl = document.getElementById('wgWalletBal');
+
+      if (modeTitleEl) {
+        const labelMap = { 30: 'WinGo 30sec', 60: 'WinGo 1Min', 180: 'WinGo 3Min', 300: 'WinGo 5Min' };
+        modeTitleEl.textContent = labelMap[state.mode] || 'WinGo 5Min';
+      }
       if (clockEl) clockEl.innerHTML = `<span>${pad(m)[0]}</span><span>${pad(m)[1]}</span>:<span>${pad(s)[0]}</span><span>${pad(s)[1]}</span>`;
       if (periodEl) periodEl.textContent = state.period;
       if (ballsEl) ballsEl.innerHTML = state.balls.map((n) => `<span class="wg-ball ${ballClass(n)}">${n}</span>`).join('');
+      if (balEl) balEl.textContent = getBalanceText();
 
       const flip = document.getElementById('wgFlip');
       if (flip) {
@@ -227,6 +285,14 @@
   }
 
   function bindEvents(root) {
+    document.getElementById('wgTopBackBtn')?.addEventListener('click', () => document.getElementById('wingoBackBtn')?.click());
+    document.getElementById('wgDepositBtn')?.addEventListener('click', () => document.getElementById('homeDepositBtn')?.click());
+    document.getElementById('wgWithdrawBtn')?.addEventListener('click', () => document.getElementById('homeWithdrawBtn')?.click());
+    document.getElementById('wgRefreshBalBtn')?.addEventListener('click', () => document.getElementById('homeRefreshBalBtn')?.click());
+    document.getElementById('wgDetailBtn')?.addEventListener('click', () => alert('Bank binding & instant INR wallet verification required for withdrawals.'));
+    document.getElementById('wgSupportBtn')?.addEventListener('click', () => document.getElementById('floatingSupportBtn')?.click());
+    document.getElementById('wgSoundBtn')?.addEventListener('click', () => alert('WinGo sound toggle active.'));
+
     root.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { state.mode = Number(b.dataset.mode); state.page = 1; renderShell(root); syncState(); }));
     root.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { const [t, v] = b.dataset.pick.split(':'); openSheet(t, v); }));
     root.querySelectorAll('[data-mult]').forEach((b) => b.addEventListener('click', () => { state.multiplier = Number(b.dataset.mult); renderShell(root); syncState(); }));
