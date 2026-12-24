@@ -928,7 +928,9 @@
       const betId = deck.betId;
       const user = window.Club19?.state?.user;
 
-      deck.state = 'cashed';
+      // Reset button straight to idle (no inline "Won X.XXx / +INR" inside button)
+      deck.state = 'idle';
+      deck.betId = null;
       deck.cashedMult = mult;
       deck.cashedWin = winAmount;
       if (user && window.Club19?.setUser) {
@@ -969,9 +971,6 @@
         btn.classList.add('state-cashout');
         const liveWin = (deck.betAmount * this.multiplier).toFixed(2);
         btn.innerHTML = `<span class="act-main">Cash Out</span><span class="act-sub">${liveWin} <span class="act-cur">INR</span></span>`;
-      } else if (deck.state === 'cashed') {
-        btn.classList.add('state-cashed');
-        btn.innerHTML = `<span class="act-main">Won ${deck.cashedMult.toFixed(2)}x</span><span class="act-sub">+${Number(deck.cashedWin || 0).toFixed(2)} <span class="act-cur">INR</span></span>`;
       }
     },
 
