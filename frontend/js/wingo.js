@@ -20,7 +20,7 @@
     totalPages: 50,
     remaining: 300,
     period: '',
-    balls: [8, 8, 3, 3, 4],
+    balls: [3, 1, 4, 9, 8],
     history: [],
     chartHistory: [],
     multiplier: 1,
@@ -30,6 +30,20 @@
     agreed: true,
     pollTimer: null
   };
+
+  function clockSvg(active) {
+    const stroke = active ? '#ffffff' : '#9ca3af';
+    const fill = active ? 'rgba(255,255,255,0.22)' : '#e5e7eb';
+    return `
+      <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+        <circle cx="18" cy="18" r="16" fill="${fill}" />
+        <circle cx="18" cy="18" r="13" fill="none" stroke="${stroke}" stroke-width="2" />
+        <line x1="18" y1="18" x2="18" y2="10" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" />
+        <line x1="18" y1="18" x2="24" y2="18" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" />
+        <circle cx="18" cy="18" r="2" fill="${stroke}" />
+      </svg>
+    `;
+  }
 
   function ballClass(n) {
     if (n === 0) return 'wg-ball-0';
@@ -48,7 +62,7 @@
       <div class="wg-wrap">
         <div class="wg-hero">
           <div class="wg-top-bar">
-            <button type="button" class="wg-icon-btn" id="wgTopBackBtn" aria-label="Back">‹</button>
+            <button type="button" class="wg-back-link" id="wgTopBackBtn" aria-label="Back">‹</button>
             <div class="wg-brand-pill"><span class="wg-brand-ring">19°</span><span>19° CLUB</span></div>
             <div class="wg-top-icons">
               <button type="button" class="wg-icon-btn" id="wgSupportBtn" aria-label="Support">🎧</button>
@@ -70,18 +84,21 @@
         </div>
 
         <div class="wg-notice">
-          <span>🔊</span>
+          <span style="color:#f26b6b">🔊</span>
           <span class="wg-notice-txt">All players registered on this platform must bind their bank data for instant INR settlement.</span>
           <button type="button" class="wg-detail-btn" id="wgDetailBtn">🔥 Detail</button>
         </div>
 
         <div class="wg-modes">
-          ${MODES.map((m) => `
-            <button class="wg-mode-btn ${m.sec === state.mode ? 'active' : ''}" data-mode="${m.sec}">
-              <span class="wg-mode-clock">🕒</span>
-              <span>${m.label.replace('\n', '<br>')}</span>
-            </button>
-          `).join('')}
+          ${MODES.map((m) => {
+            const active = m.sec === state.mode;
+            return `
+              <button class="wg-mode-btn ${active ? 'active' : ''}" data-mode="${m.sec}">
+                ${clockSvg(active)}
+                <span>${m.label.replace('\n', '<br>')}</span>
+              </button>
+            `;
+          }).join('')}
         </div>
 
         <div class="wg-timer-card">
@@ -91,8 +108,8 @@
             <div class="wg-balls" id="wgBalls"></div>
           </div>
           <div class="wg-timer-right">
-            <div style="font-size:12px;font-weight:700">Time remaining</div>
-            <div class="wg-clock" id="wgClock"><span>0</span><span>0</span>:<span>5</span><span>9</span></div>
+            <div style="font-size:13px;font-weight:700">Time remaining</div>
+            <div class="wg-clock" id="wgClock"><span>0</span><span>0</span>:<span>5</span><span>4</span></div>
             <div id="wgPeriod" class="wg-period-num"></div>
           </div>
         </div>
@@ -125,6 +142,7 @@
         <div id="wgTabBody"></div>
       </div>
 
+      <button type="button" class="wg-float-chat" id="wgFloatChatBtn" aria-label="Chat">💬</button>
       <div class="wg-flip-overlay" id="wgFlip"><div class="wg-flip-card">0</div><div class="wg-flip-card" id="wgFlipSec">5</div></div>
       <div class="wg-sheet-backdrop" id="wgSheet"><div class="wg-sheet" id="wgSheetBox"></div></div>
     `;
@@ -146,7 +164,7 @@
       pickValue === 'Green' ? '#18b660' :
       pickValue === 'Violet' ? '#9b51e0' :
       pickValue === 'Small' ? '#5b8def' :
-      pickValue === 'Big' ? '#f59e0b' : '#f24b59';
+      pickValue === 'Big' ? '#f59e0b' : '#f25a5a';
     const box = document.getElementById('wgSheetBox');
     if (!box) return;
     const total = (state.balanceUnit * state.quantity).toFixed(2);
@@ -291,6 +309,7 @@
     document.getElementById('wgRefreshBalBtn')?.addEventListener('click', () => document.getElementById('homeRefreshBalBtn')?.click());
     document.getElementById('wgDetailBtn')?.addEventListener('click', () => alert('Bank binding & instant INR wallet verification required for withdrawals.'));
     document.getElementById('wgSupportBtn')?.addEventListener('click', () => document.getElementById('floatingSupportBtn')?.click());
+    document.getElementById('wgFloatChatBtn')?.addEventListener('click', () => document.getElementById('floatingSupportBtn')?.click());
     document.getElementById('wgSoundBtn')?.addEventListener('click', () => alert('WinGo sound toggle active.'));
 
     root.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { state.mode = Number(b.dataset.mode); state.page = 1; renderShell(root); syncState(); }));
