@@ -47,12 +47,27 @@ let club19DevRound = null;
 const roundSeedStore = new Map();
 const activeGameBets = new Map();
 
+const WINGO_MODES = {
+  30: { label: '30sec', seconds: 30 },
+  60: { label: '1Min', seconds: 60 },
+  180: { label: '3Min', seconds: 180 },
+  300: { label: '5Min', seconds: 300 }
+};
+const wingoState = new Map();
+const wingoBets = new Map();
+const wingoSettlingLocks = new Set();
+
 const BET_TTL_MS = 30 * 60 * 1000;
 const betCleanupTimer = setInterval(() => {
   const now = Date.now();
   for (const [id, bet] of activeGameBets.entries()) {
     if (now - Number(bet.createdAt || 0) > BET_TTL_MS) {
       activeGameBets.delete(id);
+    }
+  }
+  for (const [id, bet] of wingoBets.entries()) {
+    if (bet.status !== 'active' && now - Number(bet.createdAt || 0) > 60 * 60 * 1000) {
+      wingoBets.delete(id);
     }
   }
 }, 5 * 60 * 1000);
@@ -168,6 +183,109 @@ function ensureDevRound(mode = 'classic') {
     };
   }
   return club19DevRound;
+}
+
+function getWingoPeriod(seconds, slot) {
+  const d = new Date(slot * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+  return `${ymd}${seconds}${String(slot % 100000).padStart(5, '0')}`;
+}
+
+function buildWingoResult(num) {
+  const n = Number(num);
+  const bigSmall = n >= 5 ? 'Big' : 'Small';
+  const colors = n === 0 ? ['Green', 'Violet'] : n === 5 ? ['Red', 'Violet'] : (n % 2 === 0 ? ['Red'] : ['Green']);
+  return { number: n, bigSmall, colors };
+}
+
+function computeWingoPayout(bet, result) {
+  const amt = Number(bet.amount || 0);
+  if (bet.pickType === 'number') {
+    return Number(bet.pickValue) === result.number ? Number((amt * 9).toFixed(2)) : 0;
+  }
+  if (bet.pickType === 'size') {
+    return bet.pickValue === result.bigSmall ? Number((amt * 1.96).toFixed(2)) : 0;
+  }
+  if (bet.pickType === 'color') {
+    if (bet.pickValue === 'Violet') {
+      return result.colors.includes('Violet') ? Number((amt * 4.5).toFixed(2)) : 0;
+    }
+    if (result.colors.includes(bet.pickValue)) {
+      const mult = result.colors.includes('Violet') ? 1.5 : 1.96;
+      return Number((amt * mult).toFixed(2));
+    }
+  }
+  return 0;
+}
+
+async function settleWingoSlot(sec, slot, period, result) {
+  const lockKey = `${sec}:${period}`;
+  if (wingoSettlingLocks.has(lockKey)) return;
+  wingoSettlingLocks.add(lockKey);
+  try {
+    const entry = wingoState.get(sec);
+    if (!entry || entry.settledSlots.has(slot)) return;
+    entry.settledSlots.add(slot);
+
+    const betsToSettle = [...wingoBets.values()].filter(
+      (b) => b.mode === sec && b.period === period && b.status === 'active'
+    );
+
+    for (const bet of betsToSettle) {
+      const winAmount = computeWingoPayout(bet, result);
+      bet.status = winAmount > 0 ? 'won' : 'lost';
+      bet.winAmount = winAmount;
+      bet.result = result;
+      bet.settledAt = Date.now();
+
+      if (winAmount > 0) {
+        try {
+          await adjustUserBalance(bet.userId, winAmount);
+        } catch (err) {
+          console.error('[WinGo] Settlement credit failed for', bet.id, err.message);
+        }
+      }
+    }
+  } finally {
+    wingoSettlingLocks.delete(lockKey);
+  }
+}
+
+function ensureWingoMode(seconds = 30) {
+  const sec = WINGO_MODES[seconds] ? seconds : 30;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const slot = Math.floor(nowSec / sec);
+  const period = getWingoPeriod(sec, slot);
+
+  let entry = wingoState.get(sec);
+  if (!entry) {
+    const history = Array.from({ length: 120 }, (_, i) => {
+      const s = slot - (i + 1);
+      const num = crypto.randomInt(0, 10);
+      return { period: getWingoPeriod(sec, s), ...buildWingoResult(num) };
+    });
+    entry = { currentPeriod: period, currentSlot: slot, history, settledSlots: new Set() };
+    wingoState.set(sec, entry);
+  }
+
+  if (entry.currentPeriod !== period) {
+    const prevSlot = entry.currentSlot;
+    const prevPeriod = entry.currentPeriod;
+    const prevNum = crypto.randomInt(0, 10);
+    const prevResult = buildWingoResult(prevNum);
+
+    entry.history.unshift({ period: prevPeriod, ...prevResult });
+    if (entry.history.length > 500) entry.history.pop();
+    entry.currentPeriod = period;
+    entry.currentSlot = slot;
+
+    settleWingoSlot(sec, prevSlot, prevPeriod, prevResult).catch((e) =>
+      console.error('[WinGo] Settle error:', e.message)
+    );
+  }
+
+  return { entry, sec, remaining: Math.max(1, (slot + 1) * sec - nowSec) };
 }
 
 function hasPrivateDevAccess(req) {
@@ -302,6 +420,87 @@ async function tryAutoMatchDeposit({ deposit, utrLog }) {
 
 app.get('/favicon.ico', (_req, res) => res.status(204).end());
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: '19° CLUB' }));
+
+// WinGo / Big-Small endpoints
+app.get('/api/wingo/state', (req, res) => {
+  const sec = Number(req.query.mode || 30);
+  const page = Math.max(1, Number(req.query.page || 1));
+  const pageSize = 10;
+  const { entry, remaining } = ensureWingoMode(sec);
+  const totalPages = Math.max(1, Math.ceil(entry.history.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const rows = entry.history.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  return res.json({
+    ok: true,
+    mode: sec,
+    period: entry.currentPeriod,
+    remaining,
+    balls: entry.history.slice(0, 5).map((r) => r.number),
+    history: rows,
+    page: safePage,
+    totalPages,
+    chartHistory: entry.history.slice(0, 100)
+  });
+});
+
+app.get('/api/wingo/my-bets', requireAuth, async (req, res) => {
+  const mode = Number(req.query.mode || 30);
+  ensureWingoMode(mode);
+  const rows = [...wingoBets.values()]
+    .filter((b) => b.userId === req.user.id && (!mode || b.mode === mode))
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 40);
+
+  let user = null;
+  try {
+    const { data } = await supabase.from('users').select('id, phone, role, balance').eq('id', req.user.id).single();
+    user = formatUserPayload(data);
+  } catch (_) {}
+
+  return res.json({ ok: true, bets: rows, user });
+});
+
+app.post('/api/wingo/bet', requireAuth, async (req, res) => {
+  try {
+    const mode = Number(req.body?.mode || 30);
+    const pickType = String(req.body?.pickType || '');
+    const pickValue = String(req.body?.pickValue || '');
+    const balanceUnit = Number(req.body?.balanceUnit || 1);
+    const quantity = Math.max(1, Math.min(1000, Number(req.body?.quantity || 1)));
+
+    if (!WINGO_MODES[mode]) return res.status(400).json({ error: 'Invalid WinGo mode' });
+    if (!['color', 'number', 'size'].includes(pickType)) return res.status(400).json({ error: 'Invalid pick type' });
+    if (![1, 10, 100, 1000].includes(balanceUnit)) return res.status(400).json({ error: 'Invalid balance unit' });
+
+    const { entry, remaining } = ensureWingoMode(mode);
+    if (remaining <= 5) {
+      return res.status(409).json({ error: 'Betting closed for this period, wait for next round' });
+    }
+
+    const totalAmount = Number((balanceUnit * quantity).toFixed(2));
+    const updatedUser = await adjustUserBalance(req.user.id, -totalAmount);
+
+    const betId = `WG-${crypto.randomUUID()}`;
+    const bet = {
+      id: betId,
+      userId: req.user.id,
+      mode,
+      period: entry.currentPeriod,
+      pickType,
+      pickValue,
+      amount: totalAmount,
+      winAmount: 0,
+      status: 'active',
+      createdAt: Date.now()
+    };
+    wingoBets.set(betId, bet);
+
+    return res.status(201).json({ ok: true, bet, period: entry.currentPeriod, amount: totalAmount, user: formatUserPayload(updatedUser) });
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message || 'Failed to place WinGo bet' });
+  }
+});
 
 app.post('/api/dev/round', (req, res) => {
   if (!hasPrivateDevAccess(req)) return res.status(403).json({ ok: false, error: 'Private monitor access denied' });
