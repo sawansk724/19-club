@@ -1,36 +1,18 @@
-/* Keep existing style.css grid order; only tune viewport fit */
-#view-aviator.game-dark-view {
-  min-height: 100dvh;
-}
-
+/* Keep 19° CLUB Aviator layout intact while matching full-screen proportions */
 #view-aviator .aviator-layout {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  gap: 10px;
-}
-
-#view-aviator .aviator-side-col {
-  order: 1;
-  flex: 0 0 320px;
-  width: 320px;
-  display: flex;
-  flex-direction: column;
+  min-height: calc(100dvh - 88px);
 }
 
 #view-aviator .aviator-main-col {
-  order: 2;
-  flex: 1 1 auto;
-  min-width: 0;
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 
 #view-aviator .aviator-stage {
   flex: 1 1 auto;
-  min-height: 300px;
+  min-height: clamp(320px, 54vh, 590px);
   height: auto;
-  max-height: none;
 }
 
 #view-aviator #aviatorCanvas {
@@ -39,48 +21,29 @@
   display: block;
 }
 
+#view-aviator .partners-badge-card {
+  transform: scale(1.12);
+  transform-origin: center;
+}
+
 #view-aviator .bet-decks-container {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  flex: 0 0 auto;
 }
 
-#view-aviator .deck-controls-row {
+#view-aviator .aviator-side-col {
   display: flex;
-  align-items: stretch;
-  gap: 10px;
+  flex-direction: column;
+  min-height: 0;
 }
 
-#view-aviator .deck-amount-col {
+#view-aviator .aviator-ledger {
   flex: 1 1 auto;
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
-#view-aviator .bet-action-btn,
-#view-aviator [id^="deck"][id$="ActionBtn"] {
-  flex: 0 0 135px;
-  min-width: 120px;
-  height: 76px;
-  border-radius: 14px;
-}
-
-@media (max-width: 900px) {
-  #view-aviator .aviator-layout {
-    flex-direction: column;
-  }
-
-  #view-aviator .aviator-side-col {
-    order: 2;
-    width: 100%;
-    flex: none;
-  }
-
-  #view-aviator .aviator-main-col {
-    order: 1;
-    width: 100%;
-  }
-
-  #view-aviator .bet-decks-container {
-    grid-template-columns: 1fr;
-  }
+#view-aviator .ledger-rows {
+  flex: 1 1 auto;
+  overflow-y: auto;
 }
