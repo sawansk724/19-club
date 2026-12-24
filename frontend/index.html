@@ -395,12 +395,7 @@
 
     <!-- ==================== WINGO GAME VIEW ==================== -->
     <section id="view-wingo" class="view hidden">
-      <header class="coral-sub-header">
-        <button class="header-back-btn" id="wingoBackBtn" aria-label="Back to Lobby">‹</button>
-        <h1>WinGo</h1>
-        <span class="header-spacer"></span>
-      </header>
-      <div class="subpage-scroll" style="padding:10px 8px 24px;">
+      <div class="subpage-scroll" style="padding:0 0 24px;">
         <div id="wingoRoot"></div>
       </div>
     </section>
@@ -2055,10 +2050,15 @@
   <script>
     window.addEventListener('DOMContentLoaded', () => {
       const openWingoBtn = document.getElementById('openWingoCard');
-      const wingoBackBtn = document.getElementById('wingoBackBtn');
       const viewWingo = document.getElementById('view-wingo');
       const viewHome = document.getElementById('view-home');
       const bottomNav = document.getElementById('bottomNav');
+
+      const closeWingoToHome = () => {
+        if (viewWingo) viewWingo.classList.add('hidden');
+        if (viewHome) viewHome.classList.remove('hidden');
+        if (bottomNav) bottomNav.classList.remove('hidden');
+      };
 
       if (openWingoBtn && viewWingo) {
         openWingoBtn.addEventListener('click', () => {
@@ -2066,14 +2066,7 @@
           viewWingo.classList.remove('hidden');
           if (bottomNav) bottomNav.classList.add('hidden');
           if (window.Club19Wingo) window.Club19Wingo.mount('#wingoRoot');
-        });
-      }
-
-      if (wingoBackBtn && viewHome && viewWingo) {
-        wingoBackBtn.addEventListener('click', () => {
-          viewWingo.classList.add('hidden');
-          viewHome.classList.remove('hidden');
-          if (bottomNav) bottomNav.classList.remove('hidden');
+          document.getElementById('wgTopBackBtn')?.addEventListener('click', closeWingoToHome, { once: true });
         });
       }
     });
