@@ -55,26 +55,179 @@
     audioCtx: null,
     musicTimer: null,
     musicStep: 0,
+    cashoutPopTimers: new Map(),
     decks: {
       1: { amount: 10, state: 'idle', betId: null, betAmount: 0, autoTab: false, autoBet: false, autoCashout: 1.10, cashedMult: 0, cashedWin: 0, placing: false },
       2: { amount: 10, state: 'idle', betId: null, betAmount: 0, autoTab: false, autoBet: false, autoCashout: 1.10, cashedMult: 0, cashedWin: 0, placing: false }
     },
 
     init() {
-      this.hideCashoutPop();
+      this.ensureCashoutPopStyles();
+      this.clearCashoutPopups();
       this.bindControls();
       this.renderHistoryStrip();
       this.seedInitialPreviousBets();
       this.renderLedger();
     },
 
-    hideCashoutPop() {
-      const toast = document.getElementById('aviatorCashoutToast');
-      if (toast) {
-        toast.classList.add('hidden');
-        toast.textContent = '';
-        toast.style.display = 'none';
-      }
+    ensureCashoutPopStyles() {
+      if (document.getElementById('club19CashoutPopStyles')) return;
+      const style = document.createElement('style');
+      style.id = 'club19CashoutPopStyles';
+      style.textContent = `
+        #aviatorCashoutToast { display: none !important; }
+        .club19-cashout-stack {
+          position: absolute;
+          top: 10px;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 35;
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          width: min(330px, calc(100% - 24px));
+          pointer-events: none;
+        }
+        .club19-cashout-pill {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 7px 14px;
+          border-radius: 999px;
+          background: rgba(16, 48, 22, 0.94);
+          border: 1.5px solid #34d399;
+          box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+          color: #ecfdf5;
+          font-family: inherit;
+          pointer-events: auto;
+          animation: club19PopIn 0.16s ease-out;
+        }
+        .club19-cashout-left {
+          display: flex;
+          flex-direction: column;
+          line-height: 1.12;
+          min-width: 78px;
+        }
+        .club19-cashout-lbl {
+          font-size: 10px;
+          color: #a7f3d0;
+          font-weight: 600;
+        }
+        .club19-cashout-mult {
+          font-size: 14px;
+          font-weight: 800;
+          color: #ffffff;
+        }
+        .club19-cashout-right {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          background: #16a34a;
+          border-radius: 999px;
+          padding: 5px 11px;
+        }
+        .club19-cashout-win-wrap {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          line-height: 1.1;
+        }
+        .club19-cashout-win-lbl {
+          font-size: 9px;
+          color: #dcfce7;
+          font-weight: 700;
+          text-transform: uppercase;
+        }
+        .club19-cashout-win-amt {
+          font-size: 14px;
+          font-weight: 900;
+          color: #ffffff;
+        }
+        .club19-cashout-close {
+          border: none;
+          background: rgba(0, 0, 0, 0.28);
+          color: #ffffff;
+          width: 18px;
+          height: 18px;
+          border-radius: 999px;
+          font-size: 12px;
+          line-height: 1;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        @keyframes club19PopIn {
+          from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+      `;
+      document.head.appendChild(style);
+    },
+
+    getCashoutStack() {
+      let stack = document.getElementById('aviatorCashoutPopStack');
+      if (stack) return stack;
+      const stage =
+        document.getElementById('aviatorCanvas')?.parentElement ||
+        document.querySelector('.aviator-stage') ||
+        document.getElementById('view-aviator');
+      if (!stage) return null;
+      const cs = window.getComputedStyle(stage);
+      if (cs.position === 'static') stage.style.position = 'relative';
+      stack = document.createElement('div');
+      stack.id = 'aviatorCashoutPopStack';
+      stack.className = 'club19-cashout-stack';
+      stage.appendChild(stack);
+      return stack;
+    },
+
+    showCashoutPopup(deckNum, mult, winAmount) {
+      const stack = this.getCashoutStack();
+      if (!stack) return;
+      const key = `deck-${deckNum}`;
+      const prevTimer = this.cashoutPopTimers.get(key);
+      if (prevTimer) clearTimeout(prevTimer);
+
+      const oldCard = stack.querySelector(`[data-pop-key="${key}"]`);
+      if (oldCard) oldCard.remove();
+
+      const card = document.createElement('div');
+      card.className = 'club19-cashout-pill';
+      card.dataset.popKey = key;
+      card.innerHTML = `
+        <div class="club19-cashout-left">
+          <span class="club19-cashout-lbl">You have cashed out!</span>
+          <span class="club19-cashout-mult">${Number(mult).toFixed(2)}x</span>
+        </div>
+        <div class="club19-cashout-right">
+          <div class="club19-cashout-win-wrap">
+            <span class="club19-cashout-win-lbl">Win, INR</span>
+            <span class="club19-cashout-win-amt">${Number(winAmount).toFixed(2)}</span>
+          </div>
+          <button type="button" class="club19-cashout-close" aria-label="Close">×</button>
+        </div>
+      `;
+      card.querySelector('.club19-cashout-close')?.addEventListener('click', () => {
+        clearTimeout(this.cashoutPopTimers.get(key));
+        this.cashoutPopTimers.delete(key);
+        card.remove();
+      });
+
+      stack.appendChild(card);
+      const timer = setTimeout(() => {
+        this.cashoutPopTimers.delete(key);
+        card.remove();
+      }, 3500);
+      this.cashoutPopTimers.set(key, timer);
+    },
+
+    clearCashoutPopups() {
+      this.cashoutPopTimers.forEach((t) => clearTimeout(t));
+      this.cashoutPopTimers.clear();
+      const stack = document.getElementById('aviatorCashoutPopStack');
+      if (stack) stack.innerHTML = '';
     },
 
     clearTimers() {
@@ -95,7 +248,7 @@
 
     onEnter() {
       this.active = true;
-      this.hideCashoutPop();
+      this.ensureCashoutPopStyles();
       const s = window.Club19?.state || {};
       const soundToggle = document.getElementById('toggleSound');
       const musicToggle = document.getElementById('toggleMusic');
@@ -119,6 +272,7 @@
     onLeave() {
       this.active = false;
       this.clearTimers();
+      this.clearCashoutPopups();
       this.stopMusicLoop();
       document.getElementById('aviatorMenuDrawer')?.classList.add('hidden');
       document.getElementById('roundHistoryPanel')?.classList.add('hidden');
@@ -496,7 +650,6 @@
 
       this.phase = 'waiting';
       this.multiplier = 1.0;
-      this.hideCashoutPop();
 
       const statusEl = document.getElementById('aviatorStatusText');
       const multEl = document.getElementById('aviatorMultiplierText');
@@ -635,7 +788,6 @@
       const gen = this.roundGen;
       this.phase = 'crashed';
       this.multiplier = this.crashPoint;
-      this.hideCashoutPop();
 
       this.syncDevMonitor(this.roundId, this.crashPoint, 0, 'crashed');
       this.playCrashSound();
@@ -749,7 +901,6 @@
       const refundAmt = Number(deck.betAmount || 0);
       const user = window.Club19?.state?.user;
 
-      this.hideCashoutPop();
       deck.state = 'idle';
       deck.betId = null;
       deck.cashedWin = 0;
@@ -777,7 +928,6 @@
       const betId = deck.betId;
       const user = window.Club19?.state?.user;
 
-      this.hideCashoutPop();
       deck.state = 'cashed';
       deck.cashedMult = mult;
       deck.cashedWin = winAmount;
@@ -785,6 +935,7 @@
         window.Club19.setUser({ ...user, balance: Number((Number(user.balance || 0) + winAmount).toFixed(2)) });
       }
       this.playCashoutSound();
+      this.showCashoutPopup(d, mult, winAmount);
       this.updateDeckUI(d);
 
       const mineRow = this.liveBets.find((r) => r.isMine && r.deck === d);
