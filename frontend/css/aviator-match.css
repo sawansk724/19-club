@@ -1,4 +1,4 @@
-/* Keep 19° CLUB Aviator layout intact while matching full-screen proportions */
+/* Desktop: keep exact existing layout & proportions untouched */
 #view-aviator .aviator-layout {
   min-height: calc(100dvh - 88px);
 }
@@ -46,4 +46,159 @@
 #view-aviator .ledger-rows {
   flex: 1 1 auto;
   overflow-y: auto;
+}
+
+/* Mobile (<= 900px): exact compact layout matching video_2.mp4 */
+@media (max-width: 900px) {
+  #view-aviator .aviator-platform-bar {
+    min-height: 36px;
+    padding: 3px 8px;
+  }
+
+  #view-aviator .aviator-topbar {
+    min-height: 34px;
+    padding: 2px 10px;
+  }
+
+  #view-aviator .aviator-layout {
+    min-height: auto;
+    padding: 4px 6px 8px;
+    gap: 6px;
+  }
+
+  #view-aviator .aviator-main-col {
+    gap: 5px;
+  }
+
+  #view-aviator .multiplier-bar-wrap,
+  #view-aviator #aviatorHistoryStrip {
+    min-height: 24px;
+    height: 24px;
+    padding: 1px 4px;
+    gap: 4px;
+  }
+
+  #view-aviator .mult-chip {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+
+  #view-aviator .aviator-stage {
+    flex: 0 0 auto;
+    height: 215px !important;
+    min-height: 215px !important;
+    max-height: 215px !important;
+    border-radius: 12px;
+  }
+
+  #view-aviator #aviatorCanvas {
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+
+  #view-aviator #aviatorMultiplierText {
+    font-size: 46px !important;
+    line-height: 1;
+  }
+
+  #view-aviator #aviatorStatusText {
+    font-size: 18px !important;
+  }
+
+  #view-aviator .partners-badge-card {
+    transform: scale(0.88);
+  }
+
+  #view-aviator .aviator-players-pill {
+    bottom: 6px;
+    right: 6px;
+    transform: scale(0.88);
+    transform-origin: bottom right;
+  }
+
+  #view-aviator .bet-decks-container {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+  }
+
+  #view-aviator .bet-deck {
+    padding: 6px 8px !important;
+    min-height: 0 !important;
+    border-radius: 12px;
+  }
+
+  #view-aviator .deck-tabs-bar {
+    margin-bottom: 5px;
+  }
+
+  #view-aviator .deck-tab {
+    padding: 3px 14px;
+    font-size: 11px;
+  }
+
+  #view-aviator .deck-controls-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  #view-aviator .deck-amount-col {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  #view-aviator .stepper-box {
+    height: 28px;
+  }
+
+  #view-aviator .stepper-box input {
+    font-size: 13px;
+  }
+
+  #view-aviator .quick-bet-chips {
+    gap: 4px;
+  }
+
+  #view-aviator .qchip {
+    padding: 3px 0;
+    font-size: 11px;
+    height: 22px;
+  }
+
+  #view-aviator .bet-action-btn,
+  #view-aviator [id^="deck"][id$="ActionBtn"] {
+    flex: 0 0 132px;
+    height: 58px !important;
+    min-height: 58px !important;
+    border-radius: 12px;
+    font-size: 15px;
+  }
+
+  #view-aviator .bet-action-btn .act-main {
+    font-size: 14px;
+    line-height: 1.1;
+  }
+
+  #view-aviator .bet-action-btn .act-sub {
+    font-size: 14px;
+    line-height: 1.1;
+  }
+
+  #view-aviator .ledger-main-tabs {
+    min-height: 28px;
+  }
+
+  #view-aviator .ledger-tab {
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+
+  #view-aviator .ledger-row {
+    min-height: 28px;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
 }
