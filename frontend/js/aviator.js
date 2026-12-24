@@ -22,6 +22,12 @@
   const MONITOR_STORAGE_KEY = 'club19_dev_round';
   const MONITOR_SEQUENCE_KEY = 'club19_dev_round_seq';
   const DEFAULT_API_BASE = 'https://one9-club.onrender.com';
+  const AUDIO_FILES = {
+    takeoff: '/assets/audio/takeoff.mp3',
+    crash: '/assets/audio/flew-away.mp3',
+    cashout: '/assets/audio/cashout.mp3',
+    ambient: '/assets/audio/ambient.mp3'
+  };
 
   function resolveApiBase() {
     const override = window.CLUB19_API_BASE || localStorage.getItem('club19_api_base') || '';
@@ -56,6 +62,9 @@
     topCategory: 'x',
     topTimeframe: 'day',
     audioCtx: null,
+    audioBuffers: {},
+    ambientAudio: null,
+    flightDrone: null,
     musicTimer: null,
     musicStep: 0,
     cashoutPopTimers: new Map(),
@@ -220,6 +229,7 @@
       this.waitTimer = null;
       clearTimeout(this.crashTimeoutId);
       this.crashTimeoutId = null;
+      this.stopFlightDrone();
     },
 
     setMode(mode) {
@@ -247,6 +257,7 @@
       this.renderLedger();
       this.updateDeckUI(1, true);
       this.updateDeckUI(2, true);
+      this.preloadAudioFiles();
       if (s.musicEnabled) this.startMusicLoop();
       if (!this.rafId && !this.waitTimer && !this.crashTimeoutId) this.startWaitingPhase();
     },
@@ -274,6 +285,39 @@
       }
     },
 
+    async preloadAudioFiles() {
+      const ctx = this.ensureAudioCtx();
+      if (!ctx) return;
+      for (const [key, url] of Object.entries(AUDIO_FILES)) {
+        if (key === 'ambient' || this.audioBuffers[key]) continue;
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const arr = await res.arrayBuffer();
+          this.audioBuffers[key] = await ctx.decodeAudioData(arr);
+        } catch (_e) {}
+      }
+    },
+
+    playAudioBuffer(key, volume = 0.35) {
+      if (!window.Club19?.state?.soundEnabled) return false;
+      const ctx = this.ensureAudioCtx();
+      const buf = this.audioBuffers[key];
+      if (!ctx || !buf) return false;
+      try {
+        const src = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        src.buffer = buf;
+        gain.gain.value = volume;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.start();
+        return true;
+      } catch (_e) {
+        return false;
+      }
+    },
+
     playBeep(freq = 540, duration = 0.08, type = 'sine', volume = 0.06) {
       if (!window.Club19?.state?.soundEnabled) return;
       const ctx = this.ensureAudioCtx();
@@ -292,82 +336,144 @@
       } catch (_e) {}
     },
 
-    playTakeoffSound() {
+    playSweep(startFreq, endFreq, durationSec, volume = 0.08) {
       if (!window.Club19?.state?.soundEnabled) return;
       const ctx = this.ensureAudioCtx();
       if (!ctx) return;
       try {
         const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(220, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(520, ctx.currentTime + 0.25);
-        gain.gain.setValueAtTime(0.055, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
-        osc.connect(gain);
+        const t = ctx.currentTime;
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(startFreq, t);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, t + durationSec);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(startFreq * 2.2, t);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(180, endFreq * 2.2), t + durationSec);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(volume, t + durationSec * 0.25);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + durationSec);
+        osc.connect(filter);
+        filter.connect(gain);
         gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.28);
+        osc.start(t);
+        osc.stop(t + durationSec + 0.04);
       } catch (_e) {}
+    },
+
+    playTakeoffSound() {
+      if (this.playAudioBuffer('takeoff', 0.45)) {
+        this.startFlightDrone();
+        return;
+      }
+      this.playSweep(115, 680, 1.35, 0.085);
+      this.playBeep(330, 0.22, 'triangle', 0.04);
+      this.startFlightDrone();
     },
 
     playCashoutSound() {
-      if (!window.Club19?.state?.soundEnabled) return;
-      this.playBeep(784, 0.09, 'sine', 0.07);
-      setTimeout(() => this.playBeep(1046.5, 0.16, 'triangle', 0.08), 65);
+      if (this.playAudioBuffer('cashout', 0.5)) return;
+      this.playBeep(659.25, 0.08, 'sine', 0.075);
+      setTimeout(() => this.playBeep(987.77, 0.14, 'triangle', 0.08), 55);
+      setTimeout(() => this.playBeep(1318.5, 0.18, 'sine', 0.06), 115);
     },
 
     playCrashSound() {
+      this.stopFlightDrone();
+      if (this.playAudioBuffer('crash', 0.55)) return;
+      this.playSweep(640, 68, 1.45, 0.10);
+      this.playBeep(145, 0.35, 'sawtooth', 0.05);
+    },
+
+    startFlightDrone() {
+      this.stopFlightDrone();
       if (!window.Club19?.state?.soundEnabled) return;
       const ctx = this.ensureAudioCtx();
       if (!ctx) return;
       try {
         const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
         osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(360, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(110, ctx.currentTime + 0.28);
-        gain.gain.setValueAtTime(0.055, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
-        osc.connect(gain);
+        osc.frequency.value = 92;
+        filter.type = 'lowpass';
+        filter.frequency.value = 260;
+        gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.022, ctx.currentTime + 0.4);
+        osc.connect(filter);
+        filter.connect(gain);
         gain.connect(ctx.destination);
         osc.start();
-        osc.stop(ctx.currentTime + 0.3);
+        this.flightDrone = { osc, filter, gain };
       } catch (_e) {}
     },
 
+    stopFlightDrone() {
+      if (!this.flightDrone) return;
+      try {
+        this.flightDrone.osc.stop();
+        this.flightDrone.osc.disconnect();
+        this.flightDrone.filter?.disconnect();
+        this.flightDrone.gain.disconnect();
+      } catch (_e) {}
+      this.flightDrone = null;
+    },
+
     startMusicLoop() {
-      if (this.musicTimer || !this.active || !window.Club19?.state?.musicEnabled) return;
-      const chords = [[220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66], [164.81, 196, 246.94]];
-      const playStep = () => {
-        if (!this.active || !window.Club19?.state?.musicEnabled) return;
-        const ctx = this.ensureAudioCtx();
-        if (!ctx || ctx.state !== 'running') return;
-        const chord = chords[this.musicStep % chords.length];
-        this.musicStep += 1;
-        chord.forEach((freq, idx) => {
+      if (!this.active || !window.Club19?.state?.musicEnabled) return;
+      if (!this.ambientAudio) {
+        const el = new Audio(AUDIO_FILES.ambient);
+        el.loop = true;
+        el.volume = 0.22;
+        this.ambientAudio = el;
+      }
+      this.ambientAudio.play().then(() => {
+        if (this.musicTimer) {
+          clearInterval(this.musicTimer);
+          this.musicTimer = null;
+        }
+      }).catch(() => {
+        if (this.musicTimer) return;
+        const notes = [196, 220, 261.63, 293.66, 329.63, 293.66, 261.63, 220];
+        const playStep = () => {
+          if (!this.active || !window.Club19?.state?.musicEnabled) return;
+          const ctx = this.ensureAudioCtx();
+          if (!ctx || ctx.state !== 'running') return;
+          const freq = notes[this.musicStep % notes.length];
+          this.musicStep += 1;
           try {
             const osc = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
             const gain = ctx.createGain();
-            osc.type = idx === 0 ? 'sine' : 'triangle';
+            osc.type = 'triangle';
             osc.frequency.value = freq;
+            filter.type = 'lowpass';
+            filter.frequency.value = 740;
             const t = ctx.currentTime;
             gain.gain.setValueAtTime(0.001, t);
-            gain.gain.linearRampToValueAtTime(0.018, t + 0.18);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 1.35);
-            osc.connect(gain);
+            gain.gain.linearRampToValueAtTime(0.022, t + 0.25);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 1.55);
+            osc.connect(filter);
+            filter.connect(gain);
             gain.connect(ctx.destination);
             osc.start(t);
-            osc.stop(t + 1.4);
+            osc.stop(t + 1.6);
           } catch (_e) {}
-        });
-      };
-      this.ensureAudioCtx();
-      playStep();
-      this.musicTimer = setInterval(playStep, 1450);
+        };
+        this.ensureAudioCtx();
+        playStep();
+        this.musicTimer = setInterval(playStep, 1250);
+      });
     },
 
     stopMusicLoop() {
+      if (this.ambientAudio) {
+        try {
+          this.ambientAudio.pause();
+          this.ambientAudio.currentTime = 0;
+        } catch (_e) {}
+      }
       if (this.musicTimer) {
         clearInterval(this.musicTimer);
         this.musicTimer = null;
@@ -457,7 +563,9 @@
     bindControls() {
       document.getElementById('view-aviator')?.addEventListener('pointerdown', () => {
         const ctx = this.ensureAudioCtx();
-        if (ctx && this.active && window.Club19?.state?.musicEnabled && !this.musicTimer) this.startMusicLoop();
+        if (ctx && this.active && window.Club19?.state?.musicEnabled && !this.musicTimer && this.ambientAudio?.paused !== false) {
+          this.startMusicLoop();
+        }
       }, { passive: true });
 
       document.getElementById('aviatorLobbyBtn')?.addEventListener('click', () => window.Club19?.navigate('home'));
@@ -486,7 +594,8 @@
       document.getElementById('toggleSound')?.addEventListener('change', (e) => {
         if (!window.Club19?.state) return;
         window.Club19.state.soundEnabled = e.target.checked;
-        if (e.target.checked) this.playBeep(680, 0.06, 'sine', 0.05);
+        if (!e.target.checked) this.stopFlightDrone();
+        else this.playBeep(680, 0.06, 'sine', 0.05);
       });
       document.getElementById('toggleMusic')?.addEventListener('change', (e) => {
         if (!window.Club19?.state) return;
