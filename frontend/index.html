@@ -11,6 +11,7 @@
   <title>19° CLUB</title>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/aviator-match.css" />
+  <link rel="stylesheet" href="/css/wingo.css" />
 </head>
 <body>
   <div id="appShell" class="app-shell">
@@ -234,7 +235,7 @@
             <svg viewBox="0 0 24 24" width="17" height="17" fill="#f95959"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
           </span>
           <div class="ticker-marquee-wrap">
-            <span id="tickerText" class="ticker-text">Welcome to 19° CLUB! All members enjoy instant INR deposits, fast withdrawals, Aviator Classic, Aviator Turbo (+500%), and Mines 25X Grid.</span>
+            <span id="tickerText" class="ticker-text">Welcome to 19° CLUB! All members enjoy instant INR deposits, fast withdrawals, Aviator Classic, Aviator Turbo (+500%), WinGo Big/Small, and Mines 25X Grid.</span>
           </div>
           <button type="button" id="tickerDetailBtn" class="ticker-detail-btn">🔥 Detail</button>
         </div>
@@ -277,6 +278,7 @@
 
         <div class="lobby-cat-strip">
           <button type="button" class="cat-pill active" data-filter="all">🏛️ Lobby</button>
+          <button type="button" class="cat-pill" data-filter="wingo">🔴 WinGo</button>
           <button type="button" class="cat-pill" data-filter="aviator">✈️ Aviator</button>
           <button type="button" class="cat-pill" data-filter="turbo">⚡ +500% Turbo</button>
           <button type="button" class="cat-pill" data-filter="mines">💎 Mines 25X</button>
@@ -286,10 +288,27 @@
           <div class="section-title">
             <span class="star-icon">⭐</span> Recommended Games
           </div>
-          <span class="section-pill">3 ORIGINALS</span>
+          <span class="section-pill">4 ORIGINALS</span>
         </div>
 
         <div class="games-grid">
+          <button type="button" class="game-card game-card-wingo" id="openWingoCard" data-cat="wingo">
+            <span class="game-badge badge-hot">NEW</span>
+            <div class="game-art" style="background:linear-gradient(135deg,#ff5c66 0%,#d92d43 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;">
+              <div style="font-size:20px;font-weight:900;color:#fff;letter-spacing:0.5px;">WinGo</div>
+              <div style="display:flex;gap:5px;">
+                <span style="width:18px;height:18px;border-radius:999px;background:#16a34a;color:#fff;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">1</span>
+                <span style="width:18px;height:18px;border-radius:999px;background:#9333ea;color:#fff;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">5</span>
+                <span style="width:18px;height:18px;border-radius:999px;background:#f59e0b;color:#fff;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">B</span>
+              </div>
+              <span class="art-mult">BIG / SMALL</span>
+            </div>
+            <div class="game-card-footer">
+              <div class="game-name">WINGO</div>
+              <div class="game-sub">30s • 1m • 3m • 5m</div>
+            </div>
+          </button>
+
           <button type="button" class="game-card game-card-aviator" data-game="aviator" data-mode="classic" data-cat="aviator">
             <span class="game-badge badge-hot">HOT</span>
             <div class="game-art aviator-art">
@@ -371,6 +390,18 @@
         </div>
 
         <div id="winningInfoList" class="winning-info-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== WINGO GAME VIEW ==================== -->
+    <section id="view-wingo" class="view hidden">
+      <header class="coral-sub-header">
+        <button class="header-back-btn" id="wingoBackBtn" aria-label="Back to Lobby">‹</button>
+        <h1>WinGo</h1>
+        <span class="header-spacer"></span>
+      </header>
+      <div class="subpage-scroll" style="padding:10px 8px 24px;">
+        <div id="wingoRoot"></div>
       </div>
     </section>
 
@@ -2020,5 +2051,32 @@
   <script src="/js/wallet.js"></script>
   <script src="/js/aviator.js"></script>
   <script src="/js/mines.js"></script>
+  <script src="/js/wingo.js"></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const openWingoBtn = document.getElementById('openWingoCard');
+      const wingoBackBtn = document.getElementById('wingoBackBtn');
+      const viewWingo = document.getElementById('view-wingo');
+      const viewHome = document.getElementById('view-home');
+      const bottomNav = document.getElementById('bottomNav');
+
+      if (openWingoBtn && viewWingo) {
+        openWingoBtn.addEventListener('click', () => {
+          document.querySelectorAll('.view').forEach((v) => v.classList.add('hidden'));
+          viewWingo.classList.remove('hidden');
+          if (bottomNav) bottomNav.classList.add('hidden');
+          if (window.Club19Wingo) window.Club19Wingo.mount('#wingoRoot');
+        });
+      }
+
+      if (wingoBackBtn && viewHome && viewWingo) {
+        wingoBackBtn.addEventListener('click', () => {
+          viewWingo.classList.add('hidden');
+          viewHome.classList.remove('hidden');
+          if (bottomNav) bottomNav.classList.remove('hidden');
+        });
+      }
+    });
+  </script>
 </body>
 </html>
