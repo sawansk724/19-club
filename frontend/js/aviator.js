@@ -79,6 +79,11 @@
       style.id = 'club19CashoutPopStyles';
       style.textContent = `
         #aviatorCashoutToast { display: none !important; }
+        .aviator-stage,
+        #aviatorCanvas {
+          min-height: clamp(290px, 44vh, 460px);
+          width: 100%;
+        }
         .club19-cashout-stack {
           position: absolute;
           top: 10px;
@@ -106,12 +111,7 @@
           pointer-events: auto;
           animation: club19PopIn 0.16s ease-out;
         }
-        .club19-cashout-left {
-          display: flex;
-          flex-direction: column;
-          line-height: 1.12;
-          min-width: 78px;
-        }
+        .club19-cashout-left { display: flex; flex-direction: column; line-height: 1.12; min-width: 78px; }
         .club19-cashout-lbl { font-size: 10px; color: #a7f3d0; font-weight: 600; }
         .club19-cashout-mult { font-size: 14px; font-weight: 800; color: #ffffff; }
         .club19-cashout-right {
@@ -1012,6 +1012,19 @@
       }
     },
 
+    getStageThemeColors() {
+      if (this.phase === 'crashed') {
+        return { glow: 'rgba(185, 28, 28, 0.42)', trailTop: 'rgba(239, 16, 52, 0.56)', trailBot: 'rgba(127, 29, 29, 0.16)' };
+      }
+      if (this.multiplier >= 10) {
+        return { glow: 'rgba(217, 119, 6, 0.48)', trailTop: 'rgba(245, 158, 11, 0.55)', trailBot: 'rgba(180, 83, 9, 0.18)' };
+      }
+      if (this.multiplier >= 2) {
+        return { glow: 'rgba(147, 51, 234, 0.52)', trailTop: 'rgba(219, 39, 119, 0.58)', trailBot: 'rgba(107, 33, 168, 0.22)' };
+      }
+      return { glow: 'rgba(38, 136, 224, 0.34)', trailTop: 'rgba(239, 16, 52, 0.48)', trailBot: 'rgba(153, 8, 30, 0.14)' };
+    },
+
     drawAviatorPlane(ctx, x, y, angle, scale, elapsedSec = 0, alpha = 1) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -1019,90 +1032,92 @@
       ctx.rotate(angle);
       ctx.scale(scale, scale);
 
-      const planeGlow = ctx.createRadialGradient(-2, 1, 2, -2, 1, 48);
-      planeGlow.addColorStop(0, 'rgba(239, 16, 52, 0.36)');
+      const planeGlow = ctx.createRadialGradient(-2, 1, 2, -2, 1, 50);
+      planeGlow.addColorStop(0, 'rgba(239, 16, 52, 0.38)');
       planeGlow.addColorStop(1, 'rgba(239, 16, 52, 0)');
       ctx.fillStyle = planeGlow;
       ctx.beginPath();
-      ctx.arc(-2, 1, 48, 0, Math.PI * 2);
+      ctx.arc(-2, 1, 50, 0, Math.PI * 2);
       ctx.fill();
 
-      // Tail fin
       ctx.fillStyle = '#e6082a';
       ctx.beginPath();
-      ctx.moveTo(-42, 1);
-      ctx.quadraticCurveTo(-40, -13, -30, -15);
-      ctx.quadraticCurveTo(-23, -13, -19, -3);
-      ctx.lineTo(-42, 2);
+      ctx.moveTo(-43, 1);
+      ctx.quadraticCurveTo(-41, -15, -30, -17);
+      ctx.quadraticCurveTo(-22, -15, -18, -3);
+      ctx.lineTo(-43, 2);
       ctx.closePath();
       ctx.fill();
 
-      // Struts
       ctx.strokeStyle = '#ef1034';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.3;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(-8, -14);
-      ctx.lineTo(-4, -5);
-      ctx.moveTo(9, -14);
-      ctx.lineTo(12, -5);
+      ctx.moveTo(-10, -15);
+      ctx.lineTo(-6, -5);
+      ctx.moveTo(8, -15);
+      ctx.lineTo(11, -5);
       ctx.stroke();
 
-      // Top wing
       ctx.fillStyle = '#ef1034';
       ctx.beginPath();
-      ctx.moveTo(-17, -15);
-      ctx.quadraticCurveTo(2, -20, 20, -15.5);
-      ctx.quadraticCurveTo(21.5, -13, 17, -12.2);
-      ctx.quadraticCurveTo(1, -15.5, -16, -12.5);
+      ctx.moveTo(-19, -15.5);
+      ctx.quadraticCurveTo(2, -21, 21, -16);
+      ctx.quadraticCurveTo(22.5, -13.2, 17.5, -12.4);
+      ctx.quadraticCurveTo(1, -16, -18, -12.8);
       ctx.closePath();
       ctx.fill();
 
-      // Fuselage
       ctx.fillStyle = '#ef1034';
       ctx.beginPath();
-      ctx.moveTo(-43, 1.5);
-      ctx.quadraticCurveTo(-23, -1.5, -10, -5);
-      ctx.quadraticCurveTo(1, -11, 13, -6.8);
-      ctx.quadraticCurveTo(26, -7.2, 30, -2.5);
-      ctx.quadraticCurveTo(32, 2.8, 27.5, 6.5);
-      ctx.quadraticCurveTo(8, 8.8, -42, 4.4);
+      ctx.moveTo(-44, 1.5);
+      ctx.quadraticCurveTo(-24, -1.8, -10, -5.5);
+      ctx.quadraticCurveTo(1, -11.5, 13, -7);
+      ctx.quadraticCurveTo(27, -7.5, 31, -2.5);
+      ctx.quadraticCurveTo(33, 3, 28, 7);
+      ctx.quadraticCurveTo(8, 9.2, -43, 4.6);
       ctx.closePath();
       ctx.fill();
 
-      // Cockpit
-      ctx.fillStyle = '#07080b';
+      ctx.fillStyle = '#090a0d';
       ctx.beginPath();
-      ctx.moveTo(-7, -5.2);
-      ctx.quadraticCurveTo(1.5, -11, 10.5, -6.2);
-      ctx.quadraticCurveTo(2, -5.2, -7, -5.2);
+      ctx.moveTo(-6, -5.2);
+      ctx.quadraticCurveTo(3, -11.5, 13, -6.2);
+      ctx.quadraticCurveTo(3, -4.8, -6, -5.2);
       ctx.closePath();
       ctx.fill();
 
-      // Landing gear
       ctx.strokeStyle = '#ef1034';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(3, 6);
-      ctx.lineTo(10, 15);
-      ctx.lineTo(15, 6);
+      ctx.moveTo(1, -8.5);
+      ctx.lineTo(6.5, -5.6);
+      ctx.moveTo(6.5, -8.5);
+      ctx.lineTo(1, -5.6);
       ctx.stroke();
-      ctx.fillStyle = '#07080b';
+
+      ctx.strokeStyle = '#ef1034';
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
-      ctx.arc(10, 15.5, 4.2, 0, Math.PI * 2);
+      ctx.moveTo(4, 6.2);
+      ctx.lineTo(10, 15.5);
+      ctx.lineTo(16, 6.2);
+      ctx.stroke();
+      ctx.fillStyle = '#090a0d';
+      ctx.beginPath();
+      ctx.arc(10, 16, 4.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Spinning propeller disc
-      const bladeScale = 0.72 + 0.28 * Math.sin(elapsedSec * 52);
-      ctx.strokeStyle = 'rgba(255, 68, 96, 0.55)';
-      ctx.lineWidth = 2;
+      const bladeScale = 0.72 + 0.28 * Math.sin(elapsedSec * 54);
+      ctx.strokeStyle = 'rgba(255, 72, 102, 0.62)';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.ellipse(33.5, 0.5, 3, 18 * bladeScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(34.5, 0.5, 3.2, 19 * bladeScale, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = '#ff173d';
       ctx.beginPath();
-      ctx.ellipse(31.2, 0.5, 3.4, 3.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(31.8, 0.5, 3.6, 4, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
@@ -1114,7 +1129,7 @@
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       const w = Math.max(320, Math.round(rect.width || canvas.width));
-      const h = Math.max(180, Math.round(rect.height || canvas.height));
+      const h = Math.max(240, Math.round(rect.height || canvas.height));
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
@@ -1126,14 +1141,22 @@
       ctx.fillStyle = '#06070a';
       ctx.fillRect(0, 0, w, h);
 
-      // Rotating radial sunburst lines like reference video
+      const theme = this.getStageThemeColors();
+
+      const centerGlow = ctx.createRadialGradient(w * 0.52, h * 0.48, 12, w * 0.52, h * 0.48, w * 0.52);
+      centerGlow.addColorStop(0, theme.glow);
+      centerGlow.addColorStop(0.65, 'rgba(18, 14, 34, 0.24)');
+      centerGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = centerGlow;
+      ctx.fillRect(0, 0, w, h);
+
       if (window.Club19?.state?.animEnabled !== false) {
-        this.sunburstAngle += this.phase === 'flying' ? 0.0042 : 0.0014;
+        this.sunburstAngle += this.phase === 'flying' ? 0.0044 : 0.0014;
       }
       ctx.save();
       ctx.translate(0, h);
       ctx.rotate(this.sunburstAngle);
-      const rayRadius = Math.hypot(w, h) * 1.3;
+      const rayRadius = Math.hypot(w, h) * 1.32;
       for (let i = 0; i < 28; i += 1) {
         ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.055)' : 'rgba(255, 255, 255, 0.008)';
         ctx.beginPath();
@@ -1144,13 +1167,13 @@
       }
       ctx.restore();
 
-      const edgeFade = ctx.createRadialGradient(w * 0.48, h * 0.52, w * 0.16, w * 0.5, h * 0.5, w * 0.72);
+      const edgeFade = ctx.createRadialGradient(w * 0.48, h * 0.52, w * 0.16, w * 0.5, h * 0.5, w * 0.74);
       edgeFade.addColorStop(0, 'rgba(6, 7, 10, 0)');
-      edgeFade.addColorStop(1, 'rgba(4, 5, 8, 0.72)');
+      edgeFade.addColorStop(1, 'rgba(4, 5, 8, 0.7)');
       ctx.fillStyle = edgeFade;
       ctx.fillRect(0, 0, w, h);
 
-      const planeScale = w < 480 ? 1.35 : 1.72;
+      const planeScale = w < 480 ? 1.38 : 1.78;
 
       if (crashed) {
         if (crashFlyOverride) {
@@ -1169,14 +1192,14 @@
 
       if (this.phase === 'waiting') {
         const idleBob = window.Club19?.state?.animEnabled !== false ? Math.sin(elapsedSec * 4) * 2.2 : 0;
-        this.drawAviatorPlane(ctx, 84, h - 26 + idleBob, -0.04, planeScale, performance.now() / 1000, 1);
+        this.drawAviatorPlane(ctx, 84, h - 28 + idleBob, -0.04, planeScale, performance.now() / 1000, 1);
         return;
       }
 
       const climbT = Math.min(1, elapsedSec / 5.2);
       const eased = 1 - Math.pow(1 - climbT, 2.2);
-      const cruiseX = Math.min(w - 108, Math.max(220, w * 0.78));
-      const cruiseY = Math.max(58, h * 0.28);
+      const cruiseX = Math.min(w - 104, Math.max(220, w * 0.78));
+      const cruiseY = Math.max(62, h * 0.27);
       const bobX = window.Club19?.state?.animEnabled !== false ? Math.sin(elapsedSec * 2.1) * 10 * eased : 0;
       const bobY = window.Club19?.state?.animEnabled !== false ? Math.cos(elapsedSec * 2.8) * 7 * eased : 0;
 
@@ -1186,8 +1209,8 @@
       const ctrlY = h - 4;
 
       const grad = ctx.createLinearGradient(0, endY, 0, h);
-      grad.addColorStop(0, 'rgba(239, 16, 52, 0.48)');
-      grad.addColorStop(1, 'rgba(153, 8, 30, 0.14)');
+      grad.addColorStop(0, theme.trailTop);
+      grad.addColorStop(1, theme.trailBot);
 
       ctx.beginPath();
       ctx.moveTo(0, h);
